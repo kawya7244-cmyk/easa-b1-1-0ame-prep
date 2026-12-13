@@ -1,0 +1,29 @@
+{
+  "name": "EASA Part-66 B1.1 AME Study & Mock Exam",
+  "short_name": "AME B1.1",
+  "description": "Offline-ready EASA Part-66 Category B1.1 study suite, 3D Turbofan Lab, 2D Interactive Hangar, and Aviation Unit Converter.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "categories": [
+    "education",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

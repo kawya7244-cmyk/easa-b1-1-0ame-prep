@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>EASA Part-66 B1.1 AME Study &amp; Mock Exam PWA</title>
+  <meta name="description" content="Offline-ready EASA Part-66 Category B1.1 study suite, 3D Turbofan Lab, 2D Interactive Hangar, and Aviation Unit Converter." />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AME B1.1" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="confetti-layer" aria-hidden="true"></div>
+  <div id="toast-container" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="brand-box">
+        <div class="brand-logo">✈️</div>
+        <div>
+          <div class="brand-title">AME B1.1 Prep</div>
+          <div class="brand-sub">EASA Part-66 (EU 2023/989)</div>
+        </div>
+      </div>
+
+      <nav class="side-nav" id="side-nav">
+        <button class="nav-btn active" data-tab="home"><span>🏠</span><span>Dashboard</span></button>
+        <button class="nav-btn" data-tab="hangar2d"><span>🖼️</span><span>2D Hangar</span></button>
+        <button class="nav-btn" data-tab="lab3d"><span>🧊</span><span>3D Model Lab</span></button>
+        <button class="nav-btn" data-tab="exam"><span>📝</span><span>Exam Simulator</span></button>
+        <button class="nav-btn" data-tab="calc"><span>🧮</span><span>Calculators &amp; Units</span></button>
+        <button class="nav-btn" data-tab="vault"><span>📚</span><span>Book Vault &amp; Sync</span></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="install-pwa-sidebar" class="btn btn-primary btn-block hidden">📲 Install App</button>
+        <div class="phase-badge">Phase 1 PWA · Offline Ready</div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-row1">
+          <div class="topbar-left">
+            <button id="back-btn" class="icon-pill" title="Go Back" disabled>⬅️ <span>Back</span></button>
+            <h1 id="page-title" class="page-title">🏠 Dashboard</h1>
+          </div>
+          <div class="topbar-actions">
+            <button id="install-pwa-top" class="icon-pill accent hidden" title="Install as App">📲 <span>Install</span></button>
+            <button id="theme-btn" class="icon-pill" title="Switch Theme">☀️ <span>Light</span></button>
+          </div>
+        </div>
+        <div class="topbar-row2" id="gamify-bar">
+          <span class="stat-pill" title="Current Correct Streak">🔥 <strong id="stat-streak">0</strong></span>
+          <span class="stat-pill" title="Total Answered">✅ <strong id="stat-solved">0</strong></span>
+          <span class="stat-pill" title="Overall Accuracy">🎯 <strong id="stat-acc">0%</strong></span>
+          <span class="stat-pill rank-pill" id="stat-rank">🧰 Apprentice</span>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <!-- HOME / DASHBOARD -->
+        <section id="view-home" class="view active"></section>
+
+        <!-- 2D INTERACTIVE HANGAR -->
+        <section id="view-hangar2d" class="view"></section>
+
+        <!-- 3D MODEL LAB -->
+        <section id="view-lab3d" class="view"></section>
+
+        <!-- EXAM SIMULATOR -->
+        <section id="view-exam" class="view"></section>
+
+        <!-- CALCULATORS & UNIT CONVERTER -->
+        <section id="view-calc" class="view"></section>
+
+        <!-- BOOK VAULT, CUSTOM MCQ & BACKUP -->
+        <section id="view-vault" class="view"></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile Navigation">
+    <button class="bnav-btn active" data-tab="home"><span class="bnav-ico">🏠</span><span>Home</span></button>
+    <button class="bnav-btn" data-tab="hangar2d"><span class="bnav-ico">🖼️</span><span>2D</span></button>
+    <button class="bnav-btn" data-tab="lab3d"><span class="bnav-ico">🧊</span><span>3D</span></button>
+    <button class="bnav-btn" data-tab="exam"><span class="bnav-ico">📝</span><span>Exam</span></button>
+    <button class="bnav-btn" data-tab="calc"><span class="bnav-ico">🧮</span><span>Calc</span></button>
+    <button class="bnav-btn" data-tab="vault"><span class="bnav-ico">📚</span><span>Vault</span></button>
+  </nav>
+
+  <!-- Study Notes Modal -->
+  <div id="notes-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="notes-modal-title">Module Notes</h2>
+        <button id="notes-modal-close" class="icon-pill">✖️</button>
+      </div>
+      <div id="notes-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
