@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { renderHangar2D, stopHangar2DLoops } from './hangar2d.js';
 import { renderLab3D, stopLab3DLoop } from './lab3d.js';
 import { renderCalculators } from './calculators.js';
+import { renderEssayPractice, stopEssayTimer } from './essays.js';
 
 const TAB_TITLES = {
   home: '🏠 Dashboard',
@@ -19,6 +20,7 @@ const navHistory = [];
 let deferredPrompt = null;
 
 // Exam session state
+let examSubtab = 'mcq'; // 'mcq' | 'essay'
 let examSession = null;
 let examTimerId = null;
 
@@ -73,6 +75,7 @@ function navigate(tab, pushHistory = true) {
 
   stopHangar2DLoops();
   stopLab3DLoop();
+  if (tab !== 'exam') stopEssayTimer();
 
   currentTab = tab;
   document.getElementById('page-title').textContent = TAB_TITLES[tab] || 'AME B1.1';
@@ -95,6 +98,12 @@ function navigate(tab, pushHistory = true) {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
+function openEssayPractice(essayId = null) {
+  examSubtab = 'essay';
+  navigate('exam');
+  renderExamView(essayId);
+}
+
 // 1. HOME / DASHBOARD
 function renderHome() {
   const el = document.getElementById('view-home');
@@ -114,6 +123,8 @@ function renderHome() {
     <div class="emoji-dock">
       <button class="dock-tile" data-act="quick10"><span class="dock-ico">🎯</span><span><span class="dock-name">Quick 10-Q Drill</span><span class="dock-sub">Mixed B1.1 Practice</span></span></button>
       <button class="dock-tile" data-act="weak"><span class="dock-ico">⚡</span><span><span class="dock-name">Weak Areas (${weakCount})</span><span class="dock-sub">Fix missed questions</span></span></button>
+      <button class="dock-tile" data-act="essay7"><span class="dock-ico">✍️</span><span><span class="dock-name">M07 Essay Trainer</span><span class="dock-sub">20m timer + EASA rubric</span></span></button>
+      <button class="dock-tile" data-act="mockall"><span class="dock-ico">⏱️</span><span><span class="dock-name">Timed 20-Q Mock</span><span class="dock-sub">75s/Q exam simulation</span></span></button>
       <button class="dock-tile" data-go="lab3d"><span class="dock-ico">🧊</span><span><span class="dock-name">3D Turbofan Lab</span><span class="dock-sub">Orbit &amp; Exploded view</span></span></button>
       <button class="dock-tile" data-go="hangar2d"><span class="dock-ico">🔥</span><span><span class="dock-name">2D Hangar &amp; Jet Lab</span><span class="dock-sub">Cutaway, Wind Tunnel</span></span></button>
       <button class="dock-tile" data-go="calc"><span class="dock-ico">🧮</span><span><span class="dock-name">Aviation Unit Converter</span><span class="dock-sub">ISA, Torque, Jet-A1</span></span></button>
@@ -145,6 +156,7 @@ function renderHome() {
                 <button class="btn btn-sm" data-note="${m.id}">📖 Notes</button>
                 <button class="btn btn-sm btn-primary" data-prac="${m.id}">🎯 Practice</button>
                 <button class="btn btn-sm btn-warn" data-mock="${m.id}">⏱️ Mock</button>
+                ${m.essayCount ? `<button class="btn btn-sm" data-essay-mod="${m.id}">✍️ Essays</button>` : ''}
               </div>
             </div>
           `;
@@ -155,6 +167,8 @@ function renderHome() {
 
   el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.go)));
   el.querySelector('[data-act="quick10"]').addEventListener('click', () => startQuiz('ALL', 'practice', 10));
+  el.querySelector('[data-act="mockall"]').addEventListener('click', () => startQuiz('ALL', 'mock', 20));
+  el.querySelector('[data-act="essay7"]').addEventListener('click', () => openEssayPractice());
   el.querySelector('[data-act="weak"]').addEventListener('click', () => {
     if (!store.state.weakIds.length) { showToast('No weak questions yet—take a quiz first!'); return; }
     startQuiz('WEAK', 'practice');
@@ -162,6 +176,7 @@ function renderHome() {
   el.querySelectorAll('[data-note]').forEach((b) => b.addEventListener('click', () => openNotesModal(b.dataset.note)));
   el.querySelectorAll('[data-prac]').forEach((b) => b.addEventListener('click', () => startQuiz(b.dataset.prac, 'practice')));
   el.querySelectorAll('[data-mock]').forEach((b) => b.addEventListener('click', () => startQuiz(b.dataset.mock, 'mock')));
+  el.querySelectorAll('[data-essay-mod]').forEach((b) => b.addEventListener('click', () => openEssayPractice()));
 }
 
 // Module Notes & Scratchpad Modal
@@ -179,6 +194,7 @@ function openNotesModal(modId) {
     <div class="pill-row" style="margin-top:10px;">
       <button class="btn btn-primary" id="save-note-btn">💾 Save Note</button>
       <button class="btn" id="note-quiz-btn">🎯 Practice ${m.id}</button>
+      ${m.essayCount ? `<button class="btn btn-warn" id="note-essay-btn">✍️ M07 Essays</button>` : ''}
     </div>
   `;
   document.getElementById('notes-modal').classList.remove('hidden');
@@ -190,11 +206,21 @@ function openNotesModal(modId) {
     document.getElementById('notes-modal').classList.add('hidden');
     startQuiz(modId, 'practice');
   });
+  const essayBtn = document.getElementById('note-essay-btn');
+  if (essayBtn) {
+    essayBtn.addEventListener('click', () => {
+      document.getElementById('notes-modal').classList.add('hidden');
+      openEssayPractice();
+    });
+  }
 }
 
-// 2. EXAM SIMULATOR
+// 2. EXAM SIMULATOR (MCQ + Module 7 Essay Practice)
 function startQuiz(modId = 'ALL', mode = 'practice', limit = 0) {
   if (examTimerId) { clearInterval(examTimerId); examTimerId = null; }
+  stopEssayTimer();
+  examSubtab = 'mcq';
+
   const all = store.getAllQuestions();
   let pool = [];
   if (modId === 'ALL') pool = [...all];
@@ -265,13 +291,39 @@ function finishExam() {
   renderExamView();
 }
 
-function renderExamView() {
+function renderExamView(initialEssayId = null) {
   const el = document.getElementById('view-exam');
 
+  el.innerHTML = `
+    <div class="subtabs" id="exam-subtabs">
+      <button class="subtab-btn ${examSubtab === 'mcq' ? 'active' : ''}" data-esub="mcq">📝 MCQ Simulator</button>
+      <button class="subtab-btn ${examSubtab === 'essay' ? 'active' : ''}" data-esub="essay">✍️ M07 Essay Practice</button>
+    </div>
+    <div id="exam-stage"></div>
+  `;
+
+  el.querySelectorAll('[data-esub]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      examSubtab = btn.dataset.esub;
+      if (examSubtab === 'mcq') stopEssayTimer();
+      renderExamView();
+    });
+  });
+
+  const stage = el.querySelector('#exam-stage');
+  if (examSubtab === 'essay') {
+    renderEssayPractice(stage, { initialEssayId, showToast, burstConfetti });
+    return;
+  }
+
+  renderMcqStage(stage);
+}
+
+function renderMcqStage(stage) {
   if (!examSession) {
-    el.innerHTML = `
+    stage.innerHTML = `
       <div class="card">
-        <div class="card-title"><span>📝 EASA Part-66 Exam Simulator</span><span class="muted">3-Option (A/B/C) · 75% Pass</span></div>
+        <div class="card-title"><span>📝 EASA Part-66 MCQ Simulator</span><span class="muted">3-Option (A/B/C) · 75% Pass</span></div>
         <div class="field-grid two-col">
           <div>
             <label class="muted">Select Module</label>
@@ -291,8 +343,8 @@ function renderExamView() {
         <button class="btn btn-primary" id="ex-start">🚀 Start Session</button>
       </div>
     `;
-    el.querySelector('#ex-start').addEventListener('click', () => {
-      startQuiz(el.querySelector('#ex-mod').value, el.querySelector('#ex-mode').value);
+    stage.querySelector('#ex-start').addEventListener('click', () => {
+      startQuiz(stage.querySelector('#ex-mod').value, stage.querySelector('#ex-mode').value);
     });
     return;
   }
@@ -303,7 +355,7 @@ function renderExamView() {
     const pct = Math.round((correct / examSession.questions.length) * 100);
     const passed = pct >= APP_CONFIG.passMarkPercent;
 
-    el.innerHTML = `
+    stage.innerHTML = `
       <div class="card">
         <div class="card-title">
           <span>${passed ? '🏆 PASS — EASA Standard Met!' : '📘 Below 75% Pass Mark'}</span>
@@ -326,8 +378,8 @@ function renderExamView() {
         }).join('')}
       </div>
     `;
-    el.querySelector('#ex-retry').addEventListener('click', () => startQuiz(examSession.modId, examSession.mode));
-    el.querySelector('#ex-new').addEventListener('click', () => { examSession = null; renderExamView(); });
+    stage.querySelector('#ex-retry').addEventListener('click', () => startQuiz(examSession.modId, examSession.mode));
+    stage.querySelector('#ex-new').addEventListener('click', () => { examSession = null; renderExamView(); });
     return;
   }
 
@@ -336,7 +388,7 @@ function renderExamView() {
   const showFeedback = examSession.mode === 'practice' && chosen !== undefined;
   const letters = ['A', 'B', 'C'];
 
-  el.innerHTML = `
+  stage.innerHTML = `
     <div class="card">
       <div class="card-title">
         <span>${q.mod} · Question ${examSession.index + 1} of ${examSession.questions.length}</span>
@@ -387,7 +439,7 @@ function renderExamView() {
     </div>
   `;
 
-  el.querySelectorAll('[data-opt]').forEach((btn) => {
+  stage.querySelectorAll('[data-opt]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (showFeedback) return;
       const oi = Number(btn.dataset.opt);
@@ -405,15 +457,15 @@ function renderExamView() {
     });
   });
 
-  el.querySelector('#ex-prev').addEventListener('click', () => { if (examSession.index > 0) { examSession.index--; renderExamView(); } });
-  el.querySelector('#ex-next').addEventListener('click', () => { if (examSession.index < examSession.questions.length - 1) { examSession.index++; renderExamView(); } });
-  el.querySelector('#ex-flag').addEventListener('click', () => {
+  stage.querySelector('#ex-prev').addEventListener('click', () => { if (examSession.index > 0) { examSession.index--; renderExamView(); } });
+  stage.querySelector('#ex-next').addEventListener('click', () => { if (examSession.index < examSession.questions.length - 1) { examSession.index++; renderExamView(); } });
+  stage.querySelector('#ex-flag').addEventListener('click', () => {
     if (examSession.flagged.has(examSession.index)) examSession.flagged.delete(examSession.index);
     else examSession.flagged.add(examSession.index);
     renderExamView();
   });
-  el.querySelector('#ex-finish').addEventListener('click', finishExam);
-  el.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => {
+  stage.querySelector('#ex-finish').addEventListener('click', finishExam);
+  stage.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => {
     examSession.index = Number(b.dataset.jump);
     renderExamView();
   }));
@@ -453,7 +505,7 @@ function renderVault() {
 
     <div class="card">
       <div class="card-title"><span>☁️ Device Sync &amp; JSON Backup</span><span class="muted">Phase 3: Firebase Sync Ready</span></div>
-      <p class="muted" style="margin-top:0;">Export your scores, streaks, notes, and custom MCQs to move them between your laptop and phone.</p>
+      <p class="muted" style="margin-top:0;">Export your scores, streaks, notes, essay drafts, and custom MCQs to move them between your laptop and phone.</p>
       <div class="pill-row">
         <button class="btn btn-primary" id="btn-export">⬇️ Export JSON Backup</button>
         <label class="btn" style="cursor:pointer;">⬆️ Import JSON<input type="file" id="file-import" accept=".json" class="hidden" /></label>
@@ -523,7 +575,7 @@ function renderVault() {
   });
 
   el.querySelector('#btn-reset').addEventListener('click', () => {
-    if (confirm('Reset all local quiz scores, streaks, and notes?')) {
+    if (confirm('Reset all local quiz scores, streaks, essay drafts, and notes?')) {
       store.resetAll();
       refreshStatsBar();
       showToast('Progress cleared.');

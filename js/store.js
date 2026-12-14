@@ -10,7 +10,9 @@ const defaultState = () => ({
   modStats: {},     // { M01: { answered, correct, bestMock } }
   weakIds: [],      // array of question ids
   notes: {},        // { M01: 'personal scratchpad' }
-  customQuestions: []
+  customQuestions: [],
+  essayDrafts: {},  // { 'E07-1': 'draft text' }
+  essayScores: {}   // { 'E07-1': { bestPct, lastPct, checked: [], attempts } }
 });
 
 class AppStore {
@@ -71,6 +73,24 @@ class AppStore {
 
   saveNote(modId, text) {
     this.state.notes[modId] = text;
+    this.save();
+  }
+
+  saveEssayDraft(essayId, text) {
+    if (!this.state.essayDrafts) this.state.essayDrafts = {};
+    this.state.essayDrafts[essayId] = text;
+    this.save();
+  }
+
+  saveEssayGrade(essayId, pct, checkedIndices = []) {
+    if (!this.state.essayScores) this.state.essayScores = {};
+    const prev = this.state.essayScores[essayId] || { bestPct: 0, lastPct: 0, checked: [], attempts: 0 };
+    this.state.essayScores[essayId] = {
+      bestPct: Math.max(prev.bestPct || 0, pct),
+      lastPct: pct,
+      checked: checkedIndices,
+      attempts: (prev.attempts || 0) + 1
+    };
     this.save();
   }
 
