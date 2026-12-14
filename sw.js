@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ame-b11-pwa-v1.2.0';
+const CACHE_NAME = 'ame-b11-pwa-v1.3.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const CORE_ASSETS = [
   './js/essays.js',
   './js/hangar2d.js',
   './js/lab3d.js',
+  './js/oleo3d.js',
   './js/calculators.js',
   './js/app.js',
   './icons/icon-192.png',

@@ -3,6 +3,7 @@ import { MODULES, BOOK_VAULT } from './syllabus.js';
 import { store } from './store.js';
 import { renderHangar2D, stopHangar2DLoops } from './hangar2d.js';
 import { renderLab3D, stopLab3DLoop } from './lab3d.js';
+import { renderOleo3D, stopOleo3DLoop } from './oleo3d.js';
 import { renderCalculators } from './calculators.js';
 import { renderEssayPractice, stopEssayTimer } from './essays.js';
 
@@ -20,6 +21,7 @@ const navHistory = [];
 let deferredPrompt = null;
 
 // Exam session state
+let lab3dSubtab = 'turbofan'; // 'turbofan' | 'oleo'
 let examSubtab = 'mcq'; // 'mcq' | 'essay'
 let examSession = null;
 let examTimerId = null;
@@ -75,6 +77,7 @@ function navigate(tab, pushHistory = true) {
 
   stopHangar2DLoops();
   stopLab3DLoop();
+  stopOleo3DLoop();
   if (tab !== 'exam') stopEssayTimer();
 
   currentTab = tab;
@@ -90,7 +93,7 @@ function navigate(tab, pushHistory = true) {
 
   if (tab === 'home') renderHome();
   else if (tab === 'hangar2d') renderHangar2D(document.getElementById('view-hangar2d'), startQuiz);
-  else if (tab === 'lab3d') renderLab3D(document.getElementById('view-lab3d'));
+  else if (tab === 'lab3d') renderLab3DView();
   else if (tab === 'exam') renderExamView();
   else if (tab === 'calc') renderCalculators(document.getElementById('view-calc'));
   else if (tab === 'vault') renderVault();
@@ -102,6 +105,40 @@ function openEssayPractice(essayId = null) {
   examSubtab = 'essay';
   navigate('exam');
   renderExamView(essayId);
+}
+
+function openLab3D(model = 'turbofan') {
+  lab3dSubtab = model;
+  navigate('lab3d');
+  renderLab3DView();
+}
+
+function renderLab3DView() {
+  const el = document.getElementById('view-lab3d');
+  stopLab3DLoop();
+  stopOleo3DLoop();
+
+  el.innerHTML = `
+    <div class="subtabs" id="lab3d-subtabs">
+      <button class="subtab-btn ${lab3dSubtab === 'turbofan' ? 'active' : ''}" data-l3sub="turbofan">🌀 M15 Turbofan Engine</button>
+      <button class="subtab-btn ${lab3dSubtab === 'oleo' ? 'active' : ''}" data-l3sub="oleo">🛞 M11 Oleo Landing Gear</button>
+    </div>
+    <div id="lab3d-stage"></div>
+  `;
+
+  el.querySelectorAll('[data-l3sub]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      lab3dSubtab = btn.dataset.l3sub;
+      renderLab3DView();
+    });
+  });
+
+  const stage = el.querySelector('#lab3d-stage');
+  if (lab3dSubtab === 'oleo') {
+    renderOleo3D(stage);
+  } else {
+    renderLab3D(stage);
+  }
 }
 
 // 1. HOME / DASHBOARD
@@ -125,7 +162,8 @@ function renderHome() {
       <button class="dock-tile" data-act="weak"><span class="dock-ico">⚡</span><span><span class="dock-name">Weak Areas (${weakCount})</span><span class="dock-sub">Fix missed questions</span></span></button>
       <button class="dock-tile" data-act="essay7"><span class="dock-ico">✍️</span><span><span class="dock-name">M07 Essay Trainer</span><span class="dock-sub">20m timer + EASA rubric</span></span></button>
       <button class="dock-tile" data-act="mockall"><span class="dock-ico">⏱️</span><span><span class="dock-name">Timed 20-Q Mock</span><span class="dock-sub">75s/Q exam simulation</span></span></button>
-      <button class="dock-tile" data-go="lab3d"><span class="dock-ico">🧊</span><span><span class="dock-name">3D Turbofan Lab</span><span class="dock-sub">Orbit &amp; Exploded view</span></span></button>
+      <button class="dock-tile" data-act="oleo3d"><span class="dock-ico">🛞</span><span><span class="dock-name">3D Oleo Gear Lab</span><span class="dock-sub">Cutaway, Oil &amp; N₂ Spring</span></span></button>
+      <button class="dock-tile" data-act="turbo3d"><span class="dock-ico">🧊</span><span><span class="dock-name">3D Turbofan Lab</span><span class="dock-sub">Orbit &amp; Exploded view</span></span></button>
       <button class="dock-tile" data-go="hangar2d"><span class="dock-ico">🔥</span><span><span class="dock-name">2D Hangar &amp; Jet Lab</span><span class="dock-sub">Cutaway, Wind Tunnel</span></span></button>
       <button class="dock-tile" data-go="calc"><span class="dock-ico">🧮</span><span><span class="dock-name">Aviation Unit Converter</span><span class="dock-sub">ISA, Torque, Jet-A1</span></span></button>
       <button class="dock-tile" data-go="vault"><span class="dock-ico">📚</span><span><span class="dock-name">Book Vault &amp; Sync</span><span class="dock-sub">Custom MCQ + Backup</span></span></button>
@@ -157,6 +195,7 @@ function renderHome() {
                 <button class="btn btn-sm btn-primary" data-prac="${m.id}">🎯 Practice</button>
                 <button class="btn btn-sm btn-warn" data-mock="${m.id}">⏱️ Mock</button>
                 ${m.essayCount ? `<button class="btn btn-sm" data-essay-mod="${m.id}">✍️ Essays</button>` : ''}
+                ${m.id === 'M11' ? `<button class="btn btn-sm" data-oleo-mod="M11">🛞 3D Oleo</button>` : ''}
               </div>
             </div>
           `;
@@ -169,6 +208,8 @@ function renderHome() {
   el.querySelector('[data-act="quick10"]').addEventListener('click', () => startQuiz('ALL', 'practice', 10));
   el.querySelector('[data-act="mockall"]').addEventListener('click', () => startQuiz('ALL', 'mock', 20));
   el.querySelector('[data-act="essay7"]').addEventListener('click', () => openEssayPractice());
+  el.querySelector('[data-act="oleo3d"]').addEventListener('click', () => openLab3D('oleo'));
+  el.querySelector('[data-act="turbo3d"]').addEventListener('click', () => openLab3D('turbofan'));
   el.querySelector('[data-act="weak"]').addEventListener('click', () => {
     if (!store.state.weakIds.length) { showToast('No weak questions yet—take a quiz first!'); return; }
     startQuiz('WEAK', 'practice');
@@ -177,6 +218,7 @@ function renderHome() {
   el.querySelectorAll('[data-prac]').forEach((b) => b.addEventListener('click', () => startQuiz(b.dataset.prac, 'practice')));
   el.querySelectorAll('[data-mock]').forEach((b) => b.addEventListener('click', () => startQuiz(b.dataset.mock, 'mock')));
   el.querySelectorAll('[data-essay-mod]').forEach((b) => b.addEventListener('click', () => openEssayPractice()));
+  el.querySelectorAll('[data-oleo-mod]').forEach((b) => b.addEventListener('click', () => openLab3D('oleo')));
 }
 
 // Module Notes & Scratchpad Modal

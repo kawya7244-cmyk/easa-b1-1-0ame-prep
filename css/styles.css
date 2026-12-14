@@ -765,3 +765,56 @@ textarea { min-height: 82px; resize: vertical; }
   .essay-grid { grid-template-columns: repeat(2, 1fr); }
   .essay-textarea { min-height: 260px; }
 }
+
+/* 3D Oleo-Pneumatic Landing Gear Lab (Phase 2C-1) */
+.oleo-stage-wrap {
+  height: 390px;
+}
+.oleo-comp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 6px;
+}
+.comp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s ease;
+}
+.comp-chip:hover { border-color: var(--accent); }
+.comp-chip.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.comp-num {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0b1220;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.exam-trap-box {
+  background: rgba(239, 68, 68, 0.14);
+  border-left: 3px solid var(--danger);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.84rem;
+  color: var(--text);
+}
+@media (min-width: 900px) {
+  .oleo-stage-wrap { height: 450px; }
+}
