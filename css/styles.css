@@ -818,3 +818,75 @@ textarea { min-height: 82px; resize: vertical; }
 @media (min-width: 900px) {
   .oleo-stage-wrap { height: 450px; }
 }
+
+/* Universal 3D Maximize / Fullscreen Viewport & Quick Controls (v1.3.1) */
+body.no-scroll {
+  overflow: hidden;
+}
+.canvas3d-wrap.is-maximized {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  z-index: 120 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+.canvas3d-max-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(11, 18, 32, 0.84);
+  color: #eef4ff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: transform 0.12s ease, background 0.14s ease;
+}
+.canvas3d-max-btn:hover {
+  background: rgba(56, 189, 248, 0.25);
+  border-color: var(--accent);
+}
+.canvas3d-max-btn.active {
+  background: rgba(239, 68, 68, 0.88);
+  border-color: #f87171;
+  color: #ffffff;
+}
+.canvas3d-quickbar {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.qbar-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(11, 18, 32, 0.82);
+  color: #eef4ff;
+  font-size: 0.9rem;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.qbar-btn:hover {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: var(--accent);
+}

@@ -1,4 +1,4 @@
-// Phase 2C-1: Interactive 3D Cutaway Oleo-Pneumatic Shock Strut (ATA 32 / EASA M11)
+// Phase 2C-1 (v1.3.1): Interactive 3D Cutaway Oleo-Pneumatic Shock Strut (ATA 32 / EASA M11)
 
 let rafId = null;
 let resizeHandler = null;
@@ -76,22 +76,20 @@ export function stopOleo3DLoop() {
 export function renderOleo3D(container) {
   stopOleo3DLoop();
 
-  // Simulation state
   const state = {
-    yaw: -0.34,         // horizontal orbit angle (rad)
-    pitch: 0.10,        // vertical tilt (rad)
+    yaw: -0.34,
+    pitch: 0.10,
     zoom: 1.0,
-    xray: true,         // true = cutaway showing green oil + blue N2
+    xray: true,
     showLabels: true,
     selectedId: 'orifice',
-    // Physics variables (compression: 0 = fully extended in flight, 1 = max bottomed touchdown)
-    comp: 0.52,         // current compression
-    targetComp: 0.52,   // slider target when not in touchdown sim
-    vel: 0,             // stroke velocity (comp/sec)
+    comp: 0.52,
+    targetComp: 0.52,
+    vel: 0,
     simulatingDrop: false,
     dropTimer: 0,
-    heatGlow: 0,        // 0..1 thermal glow at orifice
-    wheelSpin: 0,       // tire rotation angle
+    heatGlow: 0,
+    wheelSpin: 0,
     oilBubbles: Array.from({ length: 28 }, (_, i) => ({
       x: (Math.random() - 0.5) * 1.4,
       y: Math.random(),
@@ -111,7 +109,7 @@ export function renderOleo3D(container) {
     <div class="card">
       <div class="card-title">
         <span>🛞 3D Oleo-Pneumatic Landing Gear Cutaway (ATA 32)</span>
-        <span class="stat-pill">M11 · Drag to Orbit</span>
+        <span class="stat-pill">M11 · Drag to Orbit · Scroll/Pinch Zoom</span>
       </div>
 
       <div class="canvas3d-wrap oleo-stage-wrap" id="oleo-canvas-wrap">
@@ -119,6 +117,13 @@ export function renderOleo3D(container) {
         <div class="hud-overlay">
           <span class="hud-chip" id="oleo-hud-mode">🔍 X-Ray Cutaway · Static Load</span>
           <span class="hud-chip" id="oleo-hud-heat">🔥 Damping: Idle</span>
+        </div>
+        <div class="canvas3d-quickbar" aria-label="3D view controls">
+          <button type="button" class="qbar-btn" id="oleo-zoom-in" title="Zoom In">➕</button>
+          <button type="button" class="qbar-btn" id="oleo-zoom-out" title="Zoom Out">➖</button>
+          <button type="button" class="qbar-btn" id="oleo-quick-drop" title="Simulate Touchdown">🛬</button>
+          <button type="button" class="qbar-btn" id="oleo-quick-xray" title="Toggle Cutaway">🔍</button>
+          <button type="button" class="qbar-btn" id="oleo-quick-reset" title="Reset Camera">🎥</button>
         </div>
       </div>
 
@@ -189,6 +194,7 @@ export function renderOleo3D(container) {
   const gHeat = container.querySelector('#g-heat');
   const gAngle = container.querySelector('#g-angle');
   const inspectorCard = container.querySelector('#oleo-inspector-card');
+  const xrayBtn = container.querySelector('#oleo-xray-btn');
 
   function renderInspector() {
     const c = COMPONENTS.find((x) => x.id === state.selectedId) || COMPONENTS[0];
@@ -205,6 +211,32 @@ export function renderOleo3D(container) {
     container.querySelectorAll('[data-comp]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.comp === c.id);
     });
+  }
+
+  function triggerTouchdown() {
+    state.comp = 0.0;
+    state.targetComp = 0.55;
+    state.vel = 3.15;
+    state.simulatingDrop = true;
+    state.dropTimer = 0;
+    state.heatGlow = 1.0;
+    state.selectedId = 'orifice';
+    renderInspector();
+  }
+
+  function toggleXray() {
+    state.xray = !state.xray;
+    xrayBtn.textContent = state.xray ? '🔍 Cutaway: ON' : '🛡️ Exterior: Solid';
+  }
+
+  function resetCamera() {
+    state.yaw = -0.34;
+    state.pitch = 0.10;
+    state.zoom = 1.0;
+  }
+
+  function clampZoom(z) {
+    return Math.max(0.65, Math.min(2.2, z));
   }
 
   renderInspector();
@@ -239,22 +271,18 @@ export function renderOleo3D(container) {
     slider.value = '55';
   });
 
-  container.querySelector('#oleo-drop-btn').addEventListener('click', () => {
-    // Launch realistic damped touchdown from extended air state
-    state.comp = 0.0;
-    state.targetComp = 0.55;
-    state.vel = 3.15; // rapid upward stroke on runway impact
-    state.simulatingDrop = true;
-    state.dropTimer = 0;
-    state.heatGlow = 1.0;
-    state.selectedId = 'orifice';
-    renderInspector();
-  });
+  container.querySelector('#oleo-drop-btn').addEventListener('click', triggerTouchdown);
+  container.querySelector('#oleo-quick-drop').addEventListener('click', triggerTouchdown);
+  xrayBtn.addEventListener('click', toggleXray);
+  container.querySelector('#oleo-quick-xray').addEventListener('click', toggleXray);
+  container.querySelector('#oleo-reset-cam').addEventListener('click', resetCamera);
+  container.querySelector('#oleo-quick-reset').addEventListener('click', resetCamera);
 
-  const xrayBtn = container.querySelector('#oleo-xray-btn');
-  xrayBtn.addEventListener('click', () => {
-    state.xray = !state.xray;
-    xrayBtn.textContent = state.xray ? '🔍 Cutaway: ON' : '🛡️ Exterior: Solid';
+  container.querySelector('#oleo-zoom-in').addEventListener('click', () => {
+    state.zoom = clampZoom(state.zoom + 0.18);
+  });
+  container.querySelector('#oleo-zoom-out').addEventListener('click', () => {
+    state.zoom = clampZoom(state.zoom - 0.18);
   });
 
   const labelsBtn = container.querySelector('#oleo-labels-btn');
@@ -263,35 +291,53 @@ export function renderOleo3D(container) {
     labelsBtn.textContent = state.showLabels ? '🏷️ Callouts: ON' : '🏷️ Callouts: OFF';
   });
 
-  container.querySelector('#oleo-reset-cam').addEventListener('click', () => {
-    state.yaw = -0.34;
-    state.pitch = 0.10;
-    state.zoom = 1.0;
-  });
+  // Mouse Wheel Zoom
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const step = e.deltaY < 0 ? 0.12 : -0.12;
+    state.zoom = clampZoom(state.zoom + step);
+  }, { passive: false });
 
-  // Pointer / Touch Drag-to-Orbit
-  let dragging = false;
-  let lastX = 0;
-  let lastY = 0;
+  // Multi-touch Pinch-to-Zoom + Single-pointer Drag-to-Orbit
+  const pointers = new Map();
+  let lastPinchDist = null;
 
   canvas.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     canvas.setPointerCapture(e.pointerId);
+    if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
   });
+
   canvas.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    state.yaw += dx * 0.011;
-    state.pitch = Math.max(-0.55, Math.min(0.55, state.pitch + dy * 0.008));
+    if (!pointers.has(e.pointerId)) return;
+    const prev = pointers.get(e.pointerId);
+    const curr = { x: e.clientX, y: e.clientY };
+    pointers.set(e.pointerId, curr);
+
+    if (pointers.size === 1) {
+      const dx = curr.x - prev.x;
+      const dy = curr.y - prev.y;
+      state.yaw += dx * 0.011;
+      state.pitch = Math.max(-0.55, Math.min(0.55, state.pitch + dy * 0.008));
+    } else if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinchDist && lastPinchDist > 10) {
+        state.zoom = clampZoom(state.zoom * (dist / lastPinchDist));
+      }
+      lastPinchDist = dist;
+    }
   });
-  const endDrag = () => { dragging = false; };
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
+
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) lastPinchDist = null;
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
 
   // Canvas DPI Resize
   let W = 600;
@@ -309,27 +355,25 @@ export function renderOleo3D(container) {
   resizeHandler = fitCanvas;
   window.addEventListener('resize', resizeHandler);
 
-  // 3D Projection Helper (world units centered at strut midpoint)
+  // 3D Projection Helper (distortion-free zoom)
   function project(x, y, z) {
     const cy = Math.cos(state.yaw);
     const sy = Math.sin(state.yaw);
     const cp = Math.cos(state.pitch);
     const sp = Math.sin(state.pitch);
 
-    // Rotate around Y (yaw)
     const x1 = x * cy - z * sy;
     const z1 = x * sy + z * cy;
-    // Rotate around X (pitch)
     const y2 = y * cp - z1 * sp;
     const z2 = y * sp + z1 * cp;
 
     const fov = 560;
-    const camDist = 470 / state.zoom;
-    const scale = fov / Math.max(120, camDist + z2);
-    const baseScale = Math.min(W, H) / 390;
+    const camDist = 480;
+    const scale = fov / Math.max(180, camDist + z2);
+    const baseScale = (Math.min(W, H) / 385) * state.zoom;
 
     return {
-      x: W * 0.52 + x1 * scale * baseScale,
+      x: W * 0.50 + x1 * scale * baseScale,
       y: H * 0.49 + y2 * scale * baseScale,
       z: z2,
       s: scale * baseScale
@@ -360,7 +404,6 @@ export function renderOleo3D(container) {
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    // Body quad
     ctx.beginPath();
     ctx.moveTo(ptTop.x - rTop, ptTop.y);
     ctx.lineTo(ptTop.x + rTop, ptTop.y);
@@ -376,7 +419,6 @@ export function renderOleo3D(container) {
       ctx.stroke();
     }
 
-    // Top & bottom caps
     ctx.beginPath();
     ctx.ellipse(ptTop.x, ptTop.y, rTop, rTop * ellipY, 0, 0, Math.PI * 2);
     ctx.fillStyle = fillStyle;
@@ -390,8 +432,6 @@ export function renderOleo3D(container) {
     ctx.restore();
   }
 
-  // Draw a 3D wheel at X offset along the axle (axle lies along Z or X depending on orientation;
-  // here wheels are left/right along X-axis so side view & front view both look awesome!)
   function drawWheel(xCenter, yCenter, wheelRadius, wheelWidth, highlight) {
     const slices = 14;
     const halfW = wheelWidth / 2;
@@ -410,7 +450,6 @@ export function renderOleo3D(container) {
       ptsRimR.push(project(xCenter + halfW, yCenter + dy * 0.48, dz * 0.48));
     }
 
-    // Tread segments sorted back-to-front
     const quads = [];
     for (let i = 0; i < slices; i++) {
       const n = (i + 1) % slices;
@@ -427,22 +466,19 @@ export function renderOleo3D(container) {
       ctx.lineTo(p3.x, p3.y);
       ctx.lineTo(p4.x, p4.y);
       ctx.closePath();
-      const shade = q.i % 2 === 0 ? '#1e293b' : '#263449';
-      ctx.fillStyle = shade;
+      ctx.fillStyle = q.i % 2 === 0 ? '#1e293b' : '#263449';
       ctx.fill();
       ctx.strokeStyle = highlight ? 'rgba(56,189,248,0.65)' : 'rgba(148,163,184,0.22)';
       ctx.lineWidth = highlight ? 1.3 : 0.7;
       ctx.stroke();
     }
 
-    // Determine which sidewall faces camera
     const cL = project(xCenter - halfW, yCenter, 0);
     const cR = project(xCenter + halfW, yCenter, 0);
     const frontOuter = cL.z < cR.z ? ptsOuterL : ptsOuterR;
     const frontRim = cL.z < cR.z ? ptsRimL : ptsRimR;
     const frontCenter = cL.z < cR.z ? cL : cR;
 
-    // Tire sidewall
     ctx.beginPath();
     frontOuter.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();
@@ -452,7 +488,6 @@ export function renderOleo3D(container) {
     ctx.lineWidth = highlight ? 2 : 1.2;
     ctx.stroke();
 
-    // Alloy hub & brake pack
     ctx.beginPath();
     frontRim.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();
@@ -462,57 +497,74 @@ export function renderOleo3D(container) {
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Hub bolts
     ctx.beginPath();
     ctx.arc(frontCenter.x, frontCenter.y, Math.max(3, 7 * frontCenter.s), 0, Math.PI * 2);
     ctx.fillStyle = '#334155';
     ctx.fill();
   }
 
-  function drawCallout(worldPos, label, sub, color, side = 1) {
-    const p = project(worldPos[0], worldPos[1], worldPos[2]);
-    const tx = Math.max(8, Math.min(W - 148, p.x + side * 66));
-    const ty = Math.max(46, Math.min(H - 34, p.y - 6));
+  // Non-overlapping callout renderer (left side anchors cleanly left, right side anchors cleanly right)
+  function drawCallouts(items) {
+    const boxW = W < 420 ? 124 : 144;
+    const boxH = 31;
+    const placed = [];
 
-    ctx.save();
-    // Leader line
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(side > 0 ? tx : tx + 136, ty + 10);
-    ctx.stroke();
+    items.forEach(({ worldPos, label, sub, color, side }) => {
+      const p = project(worldPos[0], worldPos[1], worldPos[2]);
+      const gap = W < 420 ? 32 : 58;
+      const rawX = side > 0 ? p.x + gap : p.x - gap - boxW;
+      const tx = Math.max(8, Math.min(W - boxW - 8, rawX));
+      let ty = Math.max(46, Math.min(H - boxH - 48, p.y - boxH / 2));
 
-    // Anchor dot
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+      // Push vertically if overlapping another placed box
+      for (let pass = 0; pass < 4; pass++) {
+        for (const r of placed) {
+          const xOverlap = tx < r.x + r.w + 6 && tx + boxW + 6 > r.x;
+          const yOverlap = ty < r.y + r.h + 6 && ty + boxH + 6 > r.y;
+          if (xOverlap && yOverlap) {
+            ty = r.y + r.h + 8;
+          }
+        }
+      }
+      ty = Math.max(46, Math.min(H - boxH - 48, ty));
+      placed.push({ x: tx, y: ty, w: boxW, h: boxH });
 
-    // Pill box
-    const boxW = 138;
-    const boxH = sub ? 30 : 20;
-    ctx.fillStyle = 'rgba(8, 15, 29, 0.88)';
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    if (typeof ctx.roundRect === 'function') {
-      ctx.roundRect(tx, ty - 4, boxW, boxH, 7);
-    } else {
-      ctx.rect(tx, ty - 4, boxW, boxH);
-    }
-    ctx.fill();
-    ctx.stroke();
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      const connectX = side > 0 ? tx : tx + boxW;
+      ctx.lineTo(connectX, ty + boxH / 2);
+      ctx.stroke();
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 10px system-ui, sans-serif';
-    ctx.fillText(label, tx + 7, ty + 8);
-    if (sub) {
       ctx.fillStyle = color;
-      ctx.font = '700 9.5px system-ui, sans-serif';
-      ctx.fillText(sub, tx + 7, ty + 20);
-    }
-    ctx.restore();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(8, 15, 29, 0.90)';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(tx, ty, boxW, boxH, 7);
+      } else {
+        ctx.rect(tx, ty, boxW, boxH);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = W < 420 ? '700 9px system-ui, sans-serif' : '700 10px system-ui, sans-serif';
+      ctx.fillText(label, tx + 7, ty + 13);
+      if (sub) {
+        ctx.fillStyle = color;
+        ctx.font = W < 420 ? '700 8.5px system-ui, sans-serif' : '700 9.5px system-ui, sans-serif';
+        ctx.fillText(sub, tx + 7, ty + 25);
+      }
+      ctx.restore();
+    });
   }
 
   let lastTs = performance.now();
@@ -521,13 +573,10 @@ export function renderOleo3D(container) {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
 
-    // Update physics
     if (state.simulatingDrop) {
       state.dropTimer += dt;
-      // Critically damped spring-damper settling to static 0.55 (realistic oleo behavior!)
       const staticTarget = 0.55;
-      const k = 26.0; // Nitrogen gas spring stiffness
-      // Asymmetric damping: high damping on compression, extra snubber damping on rebound
+      const k = 26.0;
       const c = state.vel < 0 ? 11.5 : 7.2;
       const acc = -k * (state.comp - staticTarget) - c * state.vel;
       state.vel += acc * dt;
@@ -542,7 +591,6 @@ export function renderOleo3D(container) {
         state.vel = Math.abs(state.vel) * 0.2;
       }
 
-      // Spin wheels briskly at touchdown then slow down
       state.wheelSpin += dt * Math.max(0.8, 10 - state.dropTimer * 2.8);
       slider.value = String(Math.round(state.comp * 100));
 
@@ -559,7 +607,6 @@ export function renderOleo3D(container) {
         state.targetComp = staticTarget;
       }
     } else {
-      // Smoothly ease toward slider target
       const diff = state.targetComp - state.comp;
       state.vel = diff * 9.0;
       state.comp += state.vel * dt;
@@ -570,18 +617,15 @@ export function renderOleo3D(container) {
       }
     }
 
-    // Update Telemetry Gauges
     const strokePct = Math.round(state.comp * 100);
-    const chromeMm = Math.round(420 - state.comp * 335); // 420 mm extended -> 85 mm max compressed
-    // Boyle's Law: P = P0 * (V0 / V_curr), V_curr shrinks as strut compresses
+    const chromeMm = Math.round(420 - state.comp * 335);
     const volRatio = 1 / Math.max(0.19, 1 - state.comp * 0.81);
     const n2Psi = Math.round(280 * volRatio);
     const dampingKw = Math.round(Math.abs(state.vel) * 145 + state.heatGlow * 28);
 
-    // Torque link geometry (2-link inverse kinematics)
     const outerTopY = -125;
     const outerBotY = 18;
-    const strokeTravel = 76; // world units of piston travel
+    const strokeTravel = 76;
     const axleY = 112 - state.comp * strokeTravel;
     const torqueTopY = outerBotY - 12;
     const torqueBotY = axleY - 16;
@@ -592,7 +636,6 @@ export function renderOleo3D(container) {
     const apexY = (torqueTopY + torqueBotY) / 2;
     const kneeDeg = Math.round((2 * Math.asin(Math.min(1, halfSpan / linkLen))) * (180 / Math.PI));
 
-    // Update DOM telemetry smoothly
     const phaseTxt = state.simulatingDrop
       ? '🛬 Touchdown Impact!'
       : strokePct < 10 ? 'In-Flight Extended'
@@ -608,10 +651,9 @@ export function renderOleo3D(container) {
       ? `🔥 SHOCK → HEAT (${dampingKw} kW)`
       : '❄️ Orifice: Equilibrium';
 
-    // --- DRAW 3D SCENE ---
     ctx.clearRect(0, 0, W, H);
 
-    // Subtle hangar floor / runway deck plane when wheels approach ground
+    // Hangar / runway deck
     const floorY = axleY + 42;
     ctx.save();
     const fl1 = project(-130, floorY, -85);
@@ -637,14 +679,13 @@ export function renderOleo3D(container) {
     drawLine3D([-42, -134, 0], [42, -134, 0], hl('trunnion') ? '#38bdf8' : '#94a3b8', 11);
     drawCylinderY(0, -142, -120, 26, hl('trunnion') ? '#1e40af' : '#334155', hl('trunnion') ? '#38bdf8' : '#64748b', 0.95);
 
-    // 2. SIDE BRACE & DOWNLOCK (Diagonal strut from wing anchor to outer cylinder lug)
+    // 2. SIDE BRACE & DOWNLOCK
     const sbTop = [-115, -122, -14];
     const sbMid = [-60, -68, -7];
     const sbBot = [-20, -24, 0];
     const sbColor = hl('sidebrace') ? '#38bdf8' : '#cbd5e1';
     drawLine3D(sbTop, sbMid, sbColor, 8.5);
     drawLine3D(sbMid, sbBot, sbColor, 8.5);
-    // Lock link & tension springs
     drawLine3D([-66, -112, -10], sbMid, hl('sidebrace') ? '#f59e0b' : '#94a3b8', 3.5);
     const pMid = project(sbMid[0], sbMid[1], sbMid[2]);
     ctx.save();
@@ -653,7 +694,6 @@ export function renderOleo3D(container) {
     ctx.arc(pMid.x, pMid.y, Math.max(4, 5.5 * pMid.s), 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    // Upper side-brace wing bracket
     const pSbTop = project(sbTop[0], sbTop[1], sbTop[2]);
     ctx.save();
     ctx.fillStyle = '#475569';
@@ -663,7 +703,7 @@ export function renderOleo3D(container) {
     ctx.strokeRect(pSbTop.x - 10, pSbTop.y - 8, 20, 14);
     ctx.restore();
 
-    // 3. DUAL MAIN WHEELS & AXLE (draw rear wheel first based on yaw)
+    // 3. DUAL MAIN WHEELS & AXLE
     const wheelRadius = 40;
     const wheelWidth = 22;
     const axleHalf = 42;
@@ -672,11 +712,10 @@ export function renderOleo3D(container) {
     const frontX = leftWheelFront ? -axleHalf : axleHalf;
 
     drawWheel(backX, axleY, wheelRadius, wheelWidth, hl('wheels'));
-    // Axle beam & bogie fork
     drawLine3D([-axleHalf, axleY, 0], [axleHalf, axleY, 0], hl('wheels') ? '#38bdf8' : '#94a3b8', 11);
 
-    // 4. INNER CHROME PISTON (SLIDING TUBE)
-    const pistonTopY = axleY - 122; // slides up inside outer cylinder
+    // 4. INNER CHROME PISTON
+    const pistonTopY = axleY - 122;
     const pistonGrad = ctx.createLinearGradient(W * 0.44, 0, W * 0.58, 0);
     pistonGrad.addColorStop(0, '#94a3b8');
     pistonGrad.addColorStop(0.45, '#f8fafc');
@@ -692,18 +731,16 @@ export function renderOleo3D(container) {
       state.xray ? 0.42 : 0.98
     );
 
-    // 5. INTERNAL OLEO CHAMBERS (Visible in X-Ray Cutaway Mode!)
-    const orificeY = outerTopY + 62; // fixed orifice plate inside outer cylinder
-    const oilTopLevel = orificeY - 8 - state.comp * 38; // oil rises into upper chamber as piston compresses!
+    // 5. INTERNAL OLEO CHAMBERS
+    const orificeY = outerTopY + 62;
+    const oilTopLevel = orificeY - 8 - state.comp * 38;
     const gasTopY = outerTopY + 8;
 
     if (state.xray) {
-      // 5A. UPPER NITROGEN CHAMBER (Blue compressed spring gas)
       const n2Alpha = 0.45 + state.comp * 0.38;
       const n2Fill = hl('nitrogen') ? 'rgba(56, 189, 248, 0.85)' : `rgba(56, 189, 248, ${n2Alpha.toFixed(2)})`;
       drawCylinderY(0, gasTopY, Math.max(gasTopY + 12, oilTopLevel), 16.5, n2Fill, '#7dd3fc', 0.9);
 
-      // Animated Nitrogen gas particles vibrating faster as pressure increases!
       const n2Span = Math.max(10, oilTopLevel - gasTopY);
       const jitter = 0.5 + state.comp * 2.2;
       ctx.save();
@@ -722,12 +759,10 @@ export function renderOleo3D(container) {
       }
       ctx.restore();
 
-      // 5B. HYDRAULIC OIL CHAMBER (Emerald green fluid below nitrogen down into inner piston)
       const oilBotY = axleY - 14;
       const oilFill = hl('orifice') ? 'rgba(34, 197, 94, 0.82)' : 'rgba(22, 163, 74, 0.76)';
       drawCylinderY(0, Math.max(gasTopY + 12, oilTopLevel), oilBotY, 13.0, oilFill, '#4ade80', 0.92);
 
-      // 5C. ORIFICE PLATE & TAPERED METERING PIN
       const pOrifL = project(-17, orificeY, 0);
       const pOrifR = project(17, orificeY, 0);
       const pGapL = project(-4.5, orificeY, 0);
@@ -742,7 +777,6 @@ export function renderOleo3D(container) {
       ctx.lineTo(pOrifR.x, pOrifR.y);
       ctx.stroke();
 
-      // Tapered Metering Pin rising from bottom of inner piston up through orifice
       const pinBaseY = axleY - 18;
       const pinTipY = pinBaseY - 96;
       const pTip = project(0, pinTipY, 0);
@@ -757,8 +791,7 @@ export function renderOleo3D(container) {
       ctx.fill();
       ctx.restore();
 
-      // 5D. Animated Oil Flow Particles through the Orifice + SHOCK → HEAT Glow!
-      const flowDir = state.vel >= -0.02 ? -1 : 1; // upward on compression, downward on rebound
+      const flowDir = state.vel >= -0.02 ? -1 : 1;
       const flowSpeed = 0.22 + Math.abs(state.vel) * 2.2;
       ctx.save();
       for (const b of state.oilBubbles) {
@@ -766,7 +799,6 @@ export function renderOleo3D(container) {
         if (b.y < 0) b.y = 1;
         if (b.y > 1) b.y = 0;
         const wy = oilTopLevel + b.y * Math.max(20, oilBotY - oilTopLevel);
-        // Squeeze bubbles tightly inward as they pass the orifice neck!
         const distOrif = Math.abs(wy - orificeY);
         const squeeze = distOrif < 18 ? 0.25 + (distOrif / 18) * 0.75 : 1.0;
         const bp = project(b.x * 8 * squeeze, wy, 0);
@@ -779,7 +811,6 @@ export function renderOleo3D(container) {
         ctx.fill();
       }
 
-      // Thermal glow halo at the orifice when damping shock energy into heat
       if (state.heatGlow > 0.08) {
         const pOrif = project(0, orificeY, 0);
         const rad = (24 + state.heatGlow * 22) * pOrif.s;
@@ -795,7 +826,7 @@ export function renderOleo3D(container) {
       ctx.restore();
     }
 
-    // 6. OUTER MAIN CYLINDER BARREL (Translucent glass in X-Ray mode, solid aviation white in Exterior mode)
+    // 6. OUTER MAIN CYLINDER BARREL
     const barrelGrad = ctx.createLinearGradient(W * 0.42, 0, W * 0.60, 0);
     barrelGrad.addColorStop(0, '#cbd5e1');
     barrelGrad.addColorStop(0.45, '#f1f5f9');
@@ -810,17 +841,15 @@ export function renderOleo3D(container) {
       state.xray ? 0.22 : 0.94
     );
 
-    // Lower gland seal collar
     drawCylinderY(0, outerBotY - 6, outerBotY + 5, 22, '#334155', '#64748b', 0.92);
 
-    // 7. ARTICULATING TORQUE LINKS (Scissor Links in front +Z)
+    // 7. ARTICULATING TORQUE LINKS
     const tTop = [0, torqueTopY, 19];
     const tApex = [0, apexY, 19 + apexZ];
     const tBot = [0, torqueBotY, 17];
     const tColor = hl('torque') ? '#38bdf8' : '#e2e8f0';
     drawLine3D(tTop, tApex, tColor, 7.5);
     drawLine3D(tApex, tBot, tColor, 7.5);
-    // Pivot bolts
     [tTop, tApex, tBot].forEach((pt, idx) => {
       const pp = project(pt[0], pt[1], pt[2]);
       ctx.save();
@@ -831,23 +860,42 @@ export function renderOleo3D(container) {
       ctx.restore();
     });
 
-    // Front wheel drawn last for proper 3D depth sorting
     drawWheel(frontX, axleY, wheelRadius, wheelWidth, hl('wheels'));
 
-    // 8. FLOATING LOCKWIRE-STYLE CALLOUT LABELS
+    // 8. CLEAN NON-OVERLAPPING FLOATING CALLOUTS
     if (state.showLabels) {
+      const calloutItems = [];
       if (state.xray) {
-        drawCallout([16, (gasTopY + oilTopLevel) / 2, 0], 'NITROGEN = SPRING', `${n2Psi} PSI Compressed`, '#38bdf8', 1);
-        drawCallout(
-          [16, orificeY, 0],
-          'ORIFICE · OIL DAMPING',
-          state.heatGlow > 0.15 ? 'SHOCK → HEAT 🔥' : 'Metering Pin Flow',
-          state.heatGlow > 0.15 ? '#f97316' : '#22c55e',
-          1
-        );
+        calloutItems.push({
+          worldPos: [16, (gasTopY + oilTopLevel) / 2, 0],
+          label: 'NITROGEN = SPRING',
+          sub: `${n2Psi} PSI Compressed`,
+          color: '#38bdf8',
+          side: 1
+        });
+        calloutItems.push({
+          worldPos: [16, orificeY, 0],
+          label: 'ORIFICE · OIL DAMPING',
+          sub: state.heatGlow > 0.15 ? 'SHOCK → HEAT 🔥' : 'Metering Pin Flow',
+          color: state.heatGlow > 0.15 ? '#f97316' : '#22c55e',
+          side: 1
+        });
       }
-      drawCallout(tApex, 'TORQUE LINKS', `Knee Angle: ${kneeDeg}°`, '#38bdf8', 1);
-      drawCallout(sbMid, 'SIDE BRACE · LOCKED', 'Downlock Over-Center', '#22c55e', -1);
+      calloutItems.push({
+        worldPos: tApex,
+        label: 'TORQUE LINKS',
+        sub: `Knee Angle: ${kneeDeg}°`,
+        color: '#38bdf8',
+        side: 1
+      });
+      calloutItems.push({
+        worldPos: sbMid,
+        label: 'SIDE BRACE · LOCKED',
+        sub: 'Downlock Over-Center',
+        color: '#22c55e',
+        side: -1
+      });
+      drawCallouts(calloutItems);
     }
 
     rafId = requestAnimationFrame(tick);

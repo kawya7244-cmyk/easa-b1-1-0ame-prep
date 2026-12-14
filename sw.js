@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ame-b11-pwa-v1.3.0';
+const CACHE_NAME = 'ame-b11-pwa-v1.3.1';
 const CORE_ASSETS = [
   './',
   './index.html',

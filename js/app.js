@@ -22,6 +22,7 @@ let deferredPrompt = null;
 
 // Exam session state
 let lab3dSubtab = 'turbofan'; // 'turbofan' | 'oleo'
+let cleanup3DMaximize = null;
 let examSubtab = 'mcq'; // 'mcq' | 'essay'
 let examSession = null;
 let examTimerId = null;
@@ -78,6 +79,7 @@ function navigate(tab, pushHistory = true) {
   stopHangar2DLoops();
   stopLab3DLoop();
   stopOleo3DLoop();
+  if (cleanup3DMaximize) { cleanup3DMaximize(); cleanup3DMaximize = null; }
   if (tab !== 'exam') stopEssayTimer();
 
   currentTab = tab;
@@ -133,12 +135,105 @@ function renderLab3DView() {
     });
   });
 
+  if (cleanup3DMaximize) {
+    cleanup3DMaximize();
+    cleanup3DMaximize = null;
+  }
+
   const stage = el.querySelector('#lab3d-stage');
   if (lab3dSubtab === 'oleo') {
     renderOleo3D(stage);
   } else {
     renderLab3D(stage);
   }
+
+  cleanup3DMaximize = attach3DMaximize(stage);
+}
+
+// Universal Maximize / Fullscreen button injected into every 3D canvas viewport
+function attach3DMaximize(rootEl) {
+  const wraps = Array.from(rootEl.querySelectorAll('.canvas3d-wrap'));
+  if (!wraps.length) return null;
+
+  let activeWrap = null;
+  let activeBtn = null;
+
+  const triggerResizeBurst = () => {
+    window.dispatchEvent(new Event('resize'));
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 260);
+  };
+
+  const exitMaximize = (skipNative = false) => {
+    if (!activeWrap) return;
+    const w = activeWrap;
+    const b = activeBtn;
+    activeWrap = null;
+    activeBtn = null;
+    w.classList.remove('is-maximized');
+    document.body.classList.remove('no-scroll');
+    if (b) {
+      b.innerHTML = '⛶ <span>Maximize</span>';
+      b.classList.remove('active');
+    }
+    if (!skipNative && document.fullscreenElement === w && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    triggerResizeBurst();
+  };
+
+  const enterMaximize = (wrap, btn) => {
+    if (activeWrap && activeWrap !== wrap) exitMaximize();
+    activeWrap = wrap;
+    activeBtn = btn;
+    wrap.classList.add('is-maximized');
+    document.body.classList.add('no-scroll');
+    btn.innerHTML = '✕ <span>Exit Fullscreen</span>';
+    btn.classList.add('active');
+    if (wrap.requestFullscreen) {
+      wrap.requestFullscreen().catch(() => {});
+    }
+    triggerResizeBurst();
+  };
+
+  const onFsChange = () => {
+    if (activeWrap && !document.fullscreenElement) {
+      // User pressed Esc or exited native fullscreen
+      exitMaximize(true);
+    } else if (activeWrap && document.fullscreenElement === activeWrap) {
+      triggerResizeBurst();
+    }
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape' && activeWrap) {
+      exitMaximize();
+    }
+  };
+
+  document.addEventListener('fullscreenchange', onFsChange);
+  window.addEventListener('keydown', onKeyDown);
+
+  wraps.forEach((wrap) => {
+    if (wrap.querySelector('.canvas3d-max-btn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'canvas3d-max-btn';
+    btn.innerHTML = '⛶ <span>Maximize</span>';
+    btn.title = 'Maximize 3D view (Esc to exit)';
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (activeWrap === wrap) exitMaximize();
+      else enterMaximize(wrap, btn);
+    });
+    wrap.appendChild(btn);
+  });
+
+  return () => {
+    exitMaximize();
+    document.removeEventListener('fullscreenchange', onFsChange);
+    window.removeEventListener('keydown', onKeyDown);
+  };
 }
 
 // 1. HOME / DASHBOARD
