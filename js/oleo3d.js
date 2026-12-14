@@ -1,6 +1,6 @@
-// Phase 2C-1 (v1.3.2): Realistic 3D Cutaway Oleo-Pneumatic Shock Strut (ATA 32 / EASA M11)
+// Phase 2C-1 (v1.3.3): Realistic 3D Cutaway Oleo-Pneumatic Shock Strut (ATA 32 / EASA M11)
 // Features: Machined cutaway barrel, brass MS28889 charging valve, luminous N2 chamber,
-// cursor/pinch-tracked zoom + pan, one-tap N2 chamber focus, and live damped touchdown physics.
+// cursor/pinch-tracked zoom + pan, AND click-to-inspect 3D Spotlight Isolation + Purpose/Workflow Popup!
 
 let rafId = null;
 let resizeHandler = null;
@@ -9,58 +9,114 @@ const COMPONENTS = [
   {
     id: 'trunnion',
     num: 1,
-    name: 'Trunnion & Upper Charging Head',
+    ata: 'ATA 32-10 · MOUNT & SERVICING',
+    name: 'Trunnion Arch & MS28889 Charging Valve',
     badge: 'MS28889 N₂ PORT',
-    desc: 'Heavy forged steel/titanium trunnion yoke anchoring the main landing gear leg to the rear wing spar and gear beam. Houses the top-mounted brass MS28889 high-pressure Schrader nitrogen charging valve and lockwire boss.',
-    trap: 'Exam Trap! Always use a calibrated high-pressure regulator with dry nitrogen when connecting to the MS28889 valve, and re-safety the valve cap with stainless lockwire after servicing.'
+    color: '#f59e0b',
+    purpose: 'Anchors the main landing gear leg to the rear wing spar / gear beam and houses the top-mounted brass MS28889 Schrader valve used to charge dry nitrogen and bleed strut pressure.',
+    workflow: [
+      'Forged titanium/steel trunnion yoke transfers vertical touchdown impact, braking drag, and side loads into the wing structure.',
+      'During servicing, mechanics remove the safety lockwire from the brass MS28889 cap and connect a regulated dry nitrogen rig.',
+      'After verifying strut extension ("X" dimension) against the AMM chart, the valve cap is torqued and re-safetied with lockwire.'
+    ],
+    trap: 'Exam Trap! NEVER connect unregulated shop nitrogen directly to the MS28889 valve, and ALWAYS verify trunnion lugs via fluorescent MPI / Eddy Current NDT during 10-year overhauls.',
+    focusCam: { yaw: -0.14, pitch: 0.05, zoom: 2.25, panX: 0, panY: 165 }
   },
   {
     id: 'nitrogen',
     num: 2,
-    name: 'Nitrogen Gas Chamber',
-    badge: 'HIGH-PRESSURE DRY N₂',
-    desc: 'Compressed dry nitrogen sealed above the hydraulic oil acts as the pneumatic spring supporting static aircraft weight during taxi and smoothly re-extending the strut after touchdown.',
-    trap: 'Exam Trap! NEVER charge with compressed shop air or oxygen—moisture causes internal corrosion and oxygen + hydraulic oil vapors can explode violently (dieseling).'
+    ata: 'ATA 32-11 · PNEUMATIC SPRING',
+    name: 'Dry Nitrogen Gas Chamber',
+    badge: 'NITROGEN = SPRING',
+    color: '#38bdf8',
+    purpose: 'Stores compressed dry nitrogen gas above the hydraulic oil to act as the pneumatic spring supporting static aircraft weight on the ramp and re-extending the strut after touchdown.',
+    workflow: [
+      'As runway impact forces hydraulic oil upward through the orifice, the trapped nitrogen volume shrinks dramatically.',
+      'By Boyle’s Law (P₁V₁ = P₂V₂), nitrogen pressure spikes sharply, cushioning peak loads and storing spring energy.',
+      'Once vertical descent stops, compressed nitrogen pushes the oil back down to settle the strut at static taxi height.'
+    ],
+    trap: 'Exam Trap! NEVER charge with compressed shop air or oxygen—moisture causes internal corrosion and oxygen + hydraulic oil vapors can explode violently (dieseling).',
+    focusCam: { yaw: -0.14, pitch: 0.05, zoom: 2.15, panX: 0, panY: 120 }
   },
   {
     id: 'orifice',
     num: 3,
-    name: 'Orifice Plate & Metering Pin',
+    ata: 'ATA 32-11 · HYDRAULIC DAMPING',
+    name: 'Orifice Plate, Metering Pin & Oil',
     badge: 'SHOCK → HEAT',
-    desc: 'At touchdown, the inner piston drives hydraulic oil upward through a tiny calibrated orifice. A tapered metering pin varies the orifice area through the stroke, converting kinetic landing energy into heat (hydraulic damping).',
-    trap: 'Exam Trap! Oil absorbs the initial landing shock (damping); Nitrogen acts as the spring. On rebound, a snubber/recoil valve restricts return oil flow to prevent bouncing.'
+    color: '#22c55e',
+    purpose: 'Converts violent vertical kinetic landing energy into thermal heat by forcing incompressible hydraulic fluid through a narrow calibrated orifice around a tapered metering pin.',
+    workflow: [
+      'At touchdown, the inner piston telescopes upward, pressurizing emerald hydraulic oil inside the lower chamber.',
+      'Oil jets upward through the tiny orifice plate; the tapered metering pin progressively narrows the throat to keep damping force smooth across the whole stroke.',
+      'On rebound, a snubber/recoil valve restricts downward oil return so the aircraft does not bounce back into the air.'
+    ],
+    trap: 'Exam Trap! Hydraulic OIL absorbs the landing shock (damping → heat); NITROGEN acts as the spring. To service oil, always fully DEFLATE the strut first before filling fluid!',
+    focusCam: { yaw: -0.16, pitch: 0.06, zoom: 2.2, panX: 0, panY: 55 }
   },
   {
     id: 'piston',
     num: 4,
-    name: 'Inner Chrome Piston (Sliding Tube)',
-    badge: 'Sliding Tube',
-    desc: 'Hard-chrome-plated inner cylinder sliding telescopically inside the outer barrel. Multi-ring dynamic gland seals and scraper rings retain high-pressure fluid/nitrogen while wiping runway grit off the chrome.',
-    trap: 'Servicing Rule: Always check chrome extension ("X" dimension) against the AMM pressure/extension chart. To service fluid, fully deflate the strut first, fill oil, then charge nitrogen to chart pressure.'
+    ata: 'ATA 32-11 · SLIDING TUBE',
+    name: 'Inner Chrome Piston & Gland Seals',
+    badge: 'EXPOSED "X" DIMENSION',
+    color: '#cbd5e1',
+    purpose: 'Provides a mirror-smooth hard-chrome telescoping leg that carries wheel loads upward into the oil/nitrogen chambers while dynamic gland seals prevent high-pressure leaks.',
+    workflow: [
+      'Hard-chrome plating resists corrosion and allows low-friction vertical sliding inside the outer barrel.',
+      'Dynamic O-rings and backup rings at the lower gland nut seal high-pressure oil, while outer scraper rings wipe runway grit off the chrome.',
+      'Line engineers measure exposed chrome length ("X" dimension) daily to confirm proper nitrogen/oil servicing without gauges.'
+    ],
+    trap: 'Servicing Rule: Clean exposed chrome with approved hydraulic fluid (MIL-PRF-5606 / Skydrol per AMM) before servicing—scratched chrome shreds gland seals and causes flat struts.',
+    focusCam: { yaw: -0.22, pitch: 0.06, zoom: 2.0, panX: 0, panY: -45 }
   },
   {
     id: 'torque',
     num: 5,
+    ata: 'ATA 32-12 · ALIGNMENT',
     name: 'Torque Links (Scissor Links)',
-    badge: 'Wheel Alignment',
-    desc: 'Upper and lower forged hinged links connecting the outer barrel to the lower sliding piston. They permit vertical telescoping while preventing the inner cylinder and main wheels from rotating out of alignment.',
-    trap: 'A shimmy damper is often mounted at the torque-link apex to suppress rapid lateral wheel oscillation during high-speed rollouts.'
+    badge: 'WHEEL ALIGNMENT',
+    color: '#38bdf8',
+    purpose: 'Connects the outer cylinder barrel to the sliding inner piston via hinged scissor arms, allowing free vertical compression while preventing the wheels from twisting out of alignment.',
+    workflow: [
+      'Upper torque link pivots on the fixed outer cylinder; lower torque link pivots on the rotating-prone sliding piston.',
+      'As the strut compresses at touchdown, the center apex knee joint folds forward smoothly without binding.',
+      'On nose gears, a hydraulic shimmy damper at the apex suppresses rapid side-to-side wheel flutter during high-speed rollouts.'
+    ],
+    trap: 'Exam Trap! Disconnecting the torque link apex allows nose-wheel towing beyond normal steering limits—always ensure the apex pin is reinstalled and safetied before dispatch!',
+    focusCam: { yaw: -0.52, pitch: 0.08, zoom: 2.05, panX: -20, panY: -75 }
   },
   {
     id: 'sidebrace',
     num: 6,
-    name: 'Side Brace & Downlock',
+    ata: 'ATA 32-13 · LATERAL LOCK',
+    name: 'Side Brace & Over-Center Downlock',
     badge: 'SIDE BRACE · LOCKED',
-    desc: 'Diagonal folding I-beam strut resisting lateral cornering and crosswind side loads. An over-center lock link with dual tension springs holds the leg rigidly locked down until hydraulically unlocked for retraction.',
-    trap: 'Ground Safety: Always insert red-streamer ground lock pins into the downlock mechanism before working around the gear bay.'
+    color: '#22c55e',
+    purpose: 'Braces the main gear leg against crosswind and cornering side loads and mechanically locks the landing gear rigidly down via an over-center geometric lock link.',
+    workflow: [
+      'When gear extends, the folding diagonal side brace straightens and dual tension springs snap the lock link slightly over-center.',
+      'Side loads push the lock link tighter against its mechanical stop—so gear stays locked down even if hydraulic pressure fails!',
+      'During retraction, a hydraulic unlock actuator breaks the over-center geometry first so the side brace can fold cleanly into the wheel well.'
+    ],
+    trap: 'Ground Safety Trap! Always install red-streamer ground safety lock pins into the downlock mechanism immediately after parking and before working in the wheel well.',
+    focusCam: { yaw: -0.18, pitch: 0.06, zoom: 1.9, panX: 95, panY: 55 }
   },
   {
     id: 'wheels',
     num: 7,
-    name: 'Dual Wheels, Tires & Brakes',
-    badge: 'ATA 32-40',
-    desc: 'Split-rim aluminum alloy wheels fitted with tubeless nitrogen-inflated tires, multi-disc carbon/steel brake packs, anti-skid speed transducers, and thermal fusible plugs.',
-    trap: 'Exam Trap! Check tire pressure COLD (wait ≥2 hrs after landing). Thermal fusible plugs melt during overheated rejected-takeoff brakes to deflate the tire safely before rim burst.'
+    ata: 'ATA 32-40 · WHEELS & BRAKES',
+    name: 'Dual Wheels, Tires & Multi-Disc Brakes',
+    badge: 'FUSIBLE PLUGS · ANTI-SKID',
+    color: '#94a3b8',
+    purpose: 'Supports aircraft weight on the runway, absorbs touchdown spin-up friction, and converts kinetic rollout energy into brake heat during landing or rejected takeoff (RTO).',
+    workflow: [
+      'Split-rim aluminum alloy wheels mount tubeless nitrogen-inflated tires with tie-bolts holding inboard and outboard wheel halves.',
+      'Hydraulic multi-disc carbon or steel brake packs clamp rotating rotors against stationary stators while anti-skid speed transducers prevent wheel lockup.',
+      'If brakes overheat dangerously (e.g. heavy RTO), thermal fusible plugs in the rim melt to deflate the tire slowly before an explosive rim burst.'
+    ],
+    trap: 'Exam Trap! ALWAYS check tire pressure COLD (wait ≥2 hours after landing). Never approach an overheated wheel from the side/axle axis—approach only from fore or aft!',
+    focusCam: { yaw: -0.34, pitch: 0.14, zoom: 1.95, panX: 0, panY: -125 }
   }
 ];
 
@@ -84,10 +140,13 @@ export function renderOleo3D(container) {
     zoom: 1.0,
     panX: 0,
     panY: 0,
-    camAnim: null, // smooth camera tween { yaw, pitch, zoom, panX, panY }
+    camAnim: null,
     xray: true,
     showLabels: true,
-    selectedId: 'nitrogen',
+    focusId: null,         // Active clicked/isolated spotlight component (null = full gear lit)
+    hoverId: null,         // Hovered component ID
+    selectedId: 'nitrogen',// Inspector card below canvas
+    popupMinimized: false,
     comp: 0.52,
     targetComp: 0.52,
     vel: 0,
@@ -96,6 +155,7 @@ export function renderOleo3D(container) {
     heatGlow: 0,
     wheelSpin: 0,
     time: 0,
+    hitRegions: [],
     oilBubbles: Array.from({ length: 30 }, (_, i) => ({
       x: (Math.random() - 0.5) * 1.45,
       y: Math.random(),
@@ -117,22 +177,27 @@ export function renderOleo3D(container) {
     <div class="card">
       <div class="card-title">
         <span>🛞 3D Oleo-Pneumatic Landing Gear Cutaway (ATA 32)</span>
-        <span class="stat-pill">M11 · Drag Orbit · Scroll/Pinch Zoom to Cursor · Right-Drag Pan</span>
+        <span class="stat-pill">Click Any Part to Inspect · Drag Orbit · Scroll/Pinch Zoom</span>
       </div>
 
       <div class="canvas3d-wrap oleo-stage-wrap" id="oleo-canvas-wrap">
         <canvas id="oleo-canvas"></canvas>
+
         <div class="hud-overlay">
           <span class="hud-chip" id="oleo-hud-mode">🔍 X-Ray Cutaway · Static Load</span>
           <span class="hud-chip" id="oleo-hud-heat">❄️ Orifice: Equilibrium</span>
         </div>
+
+        <div class="hover-pill hidden" id="oleo-hover-pill"></div>
+        <div class="part-popup hidden" id="oleo-part-popup"></div>
+
         <div class="canvas3d-quickbar" aria-label="3D view controls">
           <button type="button" class="qbar-btn" id="oleo-zoom-in" title="Zoom In">➕</button>
           <button type="button" class="qbar-btn" id="oleo-zoom-out" title="Zoom Out">➖</button>
           <button type="button" class="qbar-btn" id="oleo-quick-drop" title="Simulate Touchdown">🛬</button>
           <button type="button" class="qbar-btn" id="oleo-quick-xray" title="Toggle Cutaway">🔍</button>
           <button type="button" class="qbar-btn qbar-btn-text" id="oleo-quick-n2" title="Focus Dry Nitrogen Chamber & Charging Valve">N₂</button>
-          <button type="button" class="qbar-btn" id="oleo-quick-reset" title="Reset Camera & Pan">🎥</button>
+          <button type="button" class="qbar-btn" id="oleo-quick-reset" title="Reset Camera & Clear Focus">🎥</button>
         </div>
       </div>
 
@@ -177,11 +242,11 @@ export function renderOleo3D(container) {
 
       <!-- Component Inspector Selector -->
       <div class="control-label" style="margin-top:12px;">
-        <span>🔎 Tap a Component to Highlight &amp; Inspect (EASA B1.1)</span>
+        <span>🔎 Click Directly on 3D Model OR Tap a Component to Isolate &amp; Inspect (EASA B1.1)</span>
       </div>
       <div class="oleo-comp-chips" id="oleo-comp-chips">
         ${COMPONENTS.map((c) => `
-          <button class="comp-chip ${c.id === state.selectedId ? 'active' : ''}" data-comp="${c.id}">
+          <button class="comp-chip" data-comp="${c.id}">
             <span class="comp-num">${c.num}</span> ${c.name}
           </button>
         `).join('')}
@@ -198,6 +263,8 @@ export function renderOleo3D(container) {
   const compLbl = container.querySelector('#oleo-comp-lbl');
   const hudMode = container.querySelector('#oleo-hud-mode');
   const hudHeat = container.querySelector('#oleo-hud-heat');
+  const hoverPill = container.querySelector('#oleo-hover-pill');
+  const popupEl = container.querySelector('#oleo-part-popup');
   const gChrome = container.querySelector('#g-chrome');
   const gN2 = container.querySelector('#g-n2');
   const gHeat = container.querySelector('#g-heat');
@@ -207,6 +274,11 @@ export function renderOleo3D(container) {
 
   let W = 600;
   let H = 400;
+
+  // Prevent pointer/wheel events inside popup from moving the 3D model
+  ['pointerdown', 'pointermove', 'wheel', 'click', 'dblclick'].forEach((ev) => {
+    popupEl.addEventListener(ev, (e) => e.stopPropagation());
+  });
 
   function clampZoom(z) {
     return Math.max(0.65, Math.min(3.6, z));
@@ -219,7 +291,6 @@ export function renderOleo3D(container) {
     state.panY = Math.max(-maxPanY, Math.min(maxPanY, state.panY));
   }
 
-  // Cursor / Pinch-tracked zoom: keeps canvas point (focalX, focalY) anchored under the pointer!
   function zoomAtPoint(nextZoom, focalX, focalY) {
     state.camAnim = null;
     const prevZoom = state.zoom;
@@ -227,14 +298,13 @@ export function renderOleo3D(container) {
     if (Math.abs(clamped - prevZoom) < 0.0005) return;
 
     const dx = focalX - W * 0.50;
-    const dy = focalY - H * 0.50;
+    const dy = focalY - H * 0.51;
     const ratio = clamped / prevZoom;
 
     state.panX = dx - (dx - state.panX) * ratio;
     state.panY = dy - (dy - state.panY) * ratio;
     state.zoom = clamped;
 
-    // Gently pull back toward center when zooming out near 1.0x
     if (clamped < prevZoom && clamped <= 1.15) {
       const pull = Math.max(0, (1.15 - clamped) / 0.5);
       state.panX *= (1 - pull * 0.35);
@@ -246,9 +316,7 @@ export function renderOleo3D(container) {
   function focusNitrogenChamber() {
     state.xray = true;
     xrayBtn.textContent = '🔍 Cutaway: ON';
-    state.selectedId = 'nitrogen';
-    renderInspector();
-    // Smoothly frame the upper charging head, MS28889 valve, N2 chamber & orifice
+    setFocusPart('nitrogen');
     state.camAnim = {
       yaw: -0.14,
       pitch: 0.05,
@@ -258,7 +326,8 @@ export function renderOleo3D(container) {
     };
   }
 
-  function resetCamera() {
+  function resetCamera(clearFocus = true) {
+    if (clearFocus) setFocusPart(null);
     state.camAnim = {
       yaw: -0.26,
       pitch: 0.08,
@@ -269,20 +338,116 @@ export function renderOleo3D(container) {
   }
 
   function renderInspector() {
-    const c = COMPONENTS.find((x) => x.id === state.selectedId) || COMPONENTS[0];
+    const activeId = state.focusId || state.selectedId;
+    const c = COMPONENTS.find((x) => x.id === activeId) || COMPONENTS[0];
     inspectorCard.innerHTML = `
       <div class="info-banner" style="margin-top:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
           <strong>#${c.num} ${c.name}</strong>
           <span class="stat-pill" style="border-color:var(--accent);color:var(--accent);">${c.badge}</span>
         </div>
-        <p style="margin:4px 0 8px;">${c.desc}</p>
+        <p style="margin:4px 0 8px;">${c.purpose}</p>
         <div class="exam-trap-box">⚠️ <strong>${c.trap}</strong></div>
       </div>
     `;
     container.querySelectorAll('[data-comp]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.comp === c.id);
+      btn.classList.toggle('active', btn.dataset.comp === state.focusId);
     });
+  }
+
+  function renderPopup() {
+    renderInspector();
+
+    if (!state.focusId) {
+      popupEl.classList.add('hidden');
+      popupEl.innerHTML = '';
+      return;
+    }
+
+    const idx = COMPONENTS.findIndex((c) => c.id === state.focusId);
+    const part = COMPONENTS[idx] || COMPONENTS[0];
+
+    popupEl.classList.remove('hidden');
+    popupEl.classList.toggle('minimized', state.popupMinimized);
+    popupEl.style.setProperty('--part-col', part.color);
+
+    popupEl.innerHTML = `
+      <div class="part-popup-head">
+        <div class="part-popup-titles">
+          <span class="part-popup-ata">${part.ata} · ${part.badge}</span>
+          <h4 class="part-popup-name">#${part.num} ${part.name}</h4>
+        </div>
+        <div class="part-popup-actions">
+          <button type="button" class="pp-ico-btn" id="oleo-pp-min" title="${state.popupMinimized ? 'Expand details' : 'Minimize popup'}">${state.popupMinimized ? '＋' : '－'}</button>
+          <button type="button" class="pp-ico-btn pp-close" id="oleo-pp-close" title="Close &amp; Show Full Gear">✕</button>
+        </div>
+      </div>
+      ${state.popupMinimized ? '' : `
+        <div class="part-popup-body">
+          <div class="pp-sec">
+            <div class="pp-lbl">🎯 Purpose</div>
+            <p>${part.purpose}</p>
+          </div>
+          <div class="pp-sec">
+            <div class="pp-lbl">⚙️ Operational Workflow</div>
+            <ol class="pp-steps">
+              ${part.workflow.map((step) => `<li>${step}</li>`).join('')}
+            </ol>
+          </div>
+          <div class="exam-trap-box" style="margin-top:6px;">⚠️ <strong>${part.trap}</strong></div>
+        </div>
+        <div class="part-popup-foot">
+          <div class="pill-row">
+            <button type="button" class="btn btn-sm" id="oleo-pp-prev">◀ Prev</button>
+            <button type="button" class="btn btn-sm" id="oleo-pp-next">Next ▶</button>
+          </div>
+          <div class="pill-row">
+            <button type="button" class="btn btn-sm btn-primary" id="oleo-pp-zoom">🔍 Zoom Part</button>
+            <button type="button" class="btn btn-sm" id="oleo-pp-all">Show All</button>
+          </div>
+        </div>
+      `}
+    `;
+
+    popupEl.querySelector('#oleo-pp-close').addEventListener('click', () => setFocusPart(null));
+    popupEl.querySelector('#oleo-pp-min').addEventListener('click', () => {
+      state.popupMinimized = !state.popupMinimized;
+      renderPopup();
+    });
+    if (!state.popupMinimized) {
+      popupEl.querySelector('#oleo-pp-prev').addEventListener('click', () => {
+        const prevIdx = (idx - 1 + COMPONENTS.length) % COMPONENTS.length;
+        setFocusPart(COMPONENTS[prevIdx].id);
+      });
+      popupEl.querySelector('#oleo-pp-next').addEventListener('click', () => {
+        const nextIdx = (idx + 1) % COMPONENTS.length;
+        setFocusPart(COMPONENTS[nextIdx].id);
+      });
+      popupEl.querySelector('#oleo-pp-zoom').addEventListener('click', () => {
+        const fc = part.focusCam;
+        const scaleH = Math.min(1.2, H / 450);
+        state.camAnim = {
+          yaw: fc.yaw,
+          pitch: fc.pitch,
+          zoom: fc.zoom,
+          panX: fc.panX,
+          panY: fc.panY * scaleH
+        };
+      });
+      popupEl.querySelector('#oleo-pp-all').addEventListener('click', () => resetCamera(true));
+    }
+  }
+
+  function setFocusPart(id) {
+    state.focusId = id;
+    if (id) state.selectedId = id;
+    state.popupMinimized = false;
+    // Automatically enable X-Ray cutaway if user inspects internal Nitrogen or Orifice chambers
+    if ((id === 'nitrogen' || id === 'orifice') && !state.xray) {
+      state.xray = true;
+      xrayBtn.textContent = '🔍 Cutaway: ON';
+    }
+    renderPopup();
   }
 
   function triggerTouchdown() {
@@ -306,8 +471,8 @@ export function renderOleo3D(container) {
   // UI Listeners
   container.querySelectorAll('[data-comp]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.selectedId = btn.dataset.comp;
-      renderInspector();
+      const id = btn.dataset.comp;
+      setFocusPart(state.focusId === id ? null : id);
     });
   });
 
@@ -338,14 +503,14 @@ export function renderOleo3D(container) {
   xrayBtn.addEventListener('click', toggleXray);
   container.querySelector('#oleo-quick-xray').addEventListener('click', toggleXray);
   container.querySelector('#oleo-quick-n2').addEventListener('click', focusNitrogenChamber);
-  container.querySelector('#oleo-reset-cam').addEventListener('click', resetCamera);
-  container.querySelector('#oleo-quick-reset').addEventListener('click', resetCamera);
+  container.querySelector('#oleo-reset-cam').addEventListener('click', () => resetCamera(true));
+  container.querySelector('#oleo-quick-reset').addEventListener('click', () => resetCamera(true));
 
   container.querySelector('#oleo-zoom-in').addEventListener('click', () => {
-    zoomAtPoint(state.zoom * 1.24, W * 0.50, H * 0.50);
+    zoomAtPoint(state.zoom * 1.24, W * 0.50, H * 0.51);
   });
   container.querySelector('#oleo-zoom-out').addEventListener('click', () => {
-    zoomAtPoint(state.zoom / 1.24, W * 0.50, H * 0.50);
+    zoomAtPoint(state.zoom / 1.24, W * 0.50, H * 0.51);
   });
 
   const labelsBtn = container.querySelector('#oleo-labels-btn');
@@ -354,10 +519,18 @@ export function renderOleo3D(container) {
     labelsBtn.textContent = state.showLabels ? '🏷️ Callouts: ON' : '🏷️ Callouts: OFF';
   });
 
-  // Disable right-click context menu on canvas so Right-Drag smoothly pans
+  function hitTestPart(mx, my) {
+    let best = null;
+    for (const r of state.hitRegions) {
+      if (mx >= r.x1 && mx <= r.x2 && my >= r.y1 && my <= r.y2) {
+        if (!best || r.z < best.z) best = r;
+      }
+    }
+    return best ? best.id : null;
+  }
+
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // Cursor-Tracked Mouse Wheel Zoom
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     const rect = canvas.getBoundingClientRect();
@@ -367,23 +540,22 @@ export function renderOleo3D(container) {
     zoomAtPoint(state.zoom * factor, mx, my);
   }, { passive: false });
 
-  // Double-click zooms straight into the clicked spot (or resets if already zoomed in)
   canvas.addEventListener('dblclick', (e) => {
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    if (state.zoom > 1.85) {
-      resetCamera();
-    } else {
-      zoomAtPoint(state.zoom * 1.75, mx, my);
-    }
+    if (state.zoom > 1.85) resetCamera(false);
+    else zoomAtPoint(state.zoom * 1.75, mx, my);
   });
 
-  // Multi-touch Pinch-to-Zoom (midpoint-tracked!) + Two-Finger Pan + Desktop Right/Shift-Drag Pan + Orbit
+  // Multi-touch Pinch + Two-Finger Pan + Desktop Right/Shift-Drag Pan + Orbit + Click-to-Inspect
   const pointers = new Map();
   let lastPinchDist = null;
   let lastPinchMid = null;
   let panMode = false;
+  let downPos = null;
+  let pointerMoved = false;
+  let hadMultiTouch = false;
 
   canvas.addEventListener('pointerdown', (e) => {
     state.camAnim = null;
@@ -392,8 +564,13 @@ export function renderOleo3D(container) {
 
     if (pointers.size === 1) {
       panMode = (e.button === 2 || e.button === 1 || e.shiftKey);
+      downPos = { x: e.clientX, y: e.clientY, button: e.button };
+      pointerMoved = false;
+      hadMultiTouch = false;
     } else if (pointers.size === 2) {
       panMode = false;
+      hadMultiTouch = true;
+      pointerMoved = true;
       const pts = Array.from(pointers.values());
       lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       lastPinchMid = {
@@ -404,10 +581,31 @@ export function renderOleo3D(container) {
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!pointers.has(e.pointerId)) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    if (!pointers.has(e.pointerId)) {
+      const hit = hitTestPart(mx, my);
+      state.hoverId = hit;
+      canvas.style.cursor = hit ? 'pointer' : 'grab';
+      if (hit) {
+        const part = COMPONENTS.find((c) => c.id === hit);
+        hoverPill.textContent = `👆 Click to inspect: ${part.name}`;
+        hoverPill.classList.remove('hidden');
+      } else {
+        hoverPill.classList.add('hidden');
+      }
+      return;
+    }
+
     const prev = pointers.get(e.pointerId);
     const curr = { x: e.clientX, y: e.clientY };
     pointers.set(e.pointerId, curr);
+
+    if (downPos && Math.hypot(curr.x - downPos.x, curr.y - downPos.y) > 7) {
+      pointerMoved = true;
+    }
 
     if (pointers.size === 1) {
       const dx = curr.x - prev.x;
@@ -421,45 +619,59 @@ export function renderOleo3D(container) {
         state.pitch = Math.max(-0.52, Math.min(0.52, state.pitch + dy * 0.008));
       }
     } else if (pointers.size === 2) {
-      const rect = canvas.getBoundingClientRect();
       const pts = Array.from(pointers.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       const mid = {
         x: (pts[0].x + pts[1].x) * 0.5,
         y: (pts[0].y + pts[1].y) * 0.5
       };
-
-      // Two-finger pan delta
       if (lastPinchMid) {
         state.panX += mid.x - lastPinchMid.x;
         state.panY += mid.y - lastPinchMid.y;
         clampPan();
       }
-
-      // Two-finger pinch zoom anchored to exact finger midpoint
       if (lastPinchDist && lastPinchDist > 10) {
-        const focalX = mid.x - rect.left;
-        const focalY = mid.y - rect.top;
-        zoomAtPoint(state.zoom * (dist / lastPinchDist), focalX, focalY);
+        zoomAtPoint(state.zoom * (dist / lastPinchDist), mid.x - rect.left, mid.y - rect.top);
       }
-
       lastPinchDist = dist;
       lastPinchMid = mid;
     }
   });
 
   const endPointer = (e) => {
+    const wasSingleClick =
+      pointers.size === 1 &&
+      !pointerMoved &&
+      !hadMultiTouch &&
+      downPos &&
+      downPos.button === 0;
+
     pointers.delete(e.pointerId);
     if (pointers.size < 2) {
       lastPinchDist = null;
       lastPinchMid = null;
     }
     if (pointers.size === 0) panMode = false;
+
+    if (wasSingleClick) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const hit = hitTestPart(mx, my);
+      if (hit) {
+        setFocusPart(hit);
+      } else if (state.focusId) {
+        setFocusPart(null);
+      }
+    }
   };
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('pointerleave', () => {
+    state.hoverId = null;
+    hoverPill.classList.add('hidden');
+  });
 
-  // Canvas DPI Resize
   function fitCanvas() {
     const rect = wrap.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -473,7 +685,6 @@ export function renderOleo3D(container) {
   resizeHandler = fitCanvas;
   window.addEventListener('resize', resizeHandler);
 
-  // 3D Projection Helper (supports cursor-tracked pan + zoom cleanly)
   function project(x, y, z) {
     const cy = Math.cos(state.yaw);
     const sy = Math.sin(state.yaw);
@@ -498,8 +709,27 @@ export function renderOleo3D(container) {
     };
   }
 
+  function registerPtsHitBox(id, worldPts, pad = 8, zBias = 0) {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity;
+    for (const wp of worldPts) {
+      const p = project(wp[0], wp[1], wp[2]);
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+      if (p.z < minZ) minZ = p.z;
+    }
+    state.hitRegions.push({
+      id,
+      x1: minX - pad,
+      x2: maxX + pad,
+      y1: minY - pad,
+      y2: maxY + pad,
+      z: minZ + zBias
+    });
+  }
+
   function capRatio() {
-    // True perspective ellipse aspect ratio for horizontal cylinder cross-sections (fixes light-bulb bug!)
     return Math.min(0.38, Math.abs(Math.sin(state.pitch)) * 0.42 + 0.11);
   }
 
@@ -526,7 +756,6 @@ export function renderOleo3D(container) {
     ctx.restore();
   }
 
-  // Draws a forged metallic strut link with beveled core & shadow edge
   function drawForgedLink(a, b, width, highlight) {
     const p1 = project(a[0], a[1], a[2]);
     const p2 = project(b[0], b[1], b[2]);
@@ -534,21 +763,20 @@ export function renderOleo3D(container) {
     const outerW = Math.max(3, width * sc);
     ctx.save();
     ctx.lineCap = 'round';
-    // Dark structural rim
     ctx.strokeStyle = highlight ? '#0284c7' : '#475569';
     ctx.lineWidth = outerW + 2.2;
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
     ctx.stroke();
-    // Machined aluminum body
+
     ctx.strokeStyle = highlight ? '#bae6fd' : '#cbd5e1';
     ctx.lineWidth = outerW;
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
     ctx.stroke();
-    // Recessed I-beam center channel
+
     ctx.strokeStyle = highlight ? '#38bdf8' : '#64748b';
     ctx.lineWidth = Math.max(1.2, outerW * 0.36);
     ctx.beginPath();
@@ -558,7 +786,6 @@ export function renderOleo3D(container) {
     ctx.restore();
   }
 
-  // Clean vertical cylinder with accurate flat perspective caps
   function drawCylinderY(cx, yTop, yBot, rad, fillStyle, strokeStyle, alpha = 1, capFill = null) {
     const ptTop = project(cx, yTop, 0);
     const ptBot = project(cx, yBot, 0);
@@ -569,7 +796,6 @@ export function renderOleo3D(container) {
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    // Body
     ctx.beginPath();
     ctx.moveTo(ptTop.x - rTop, ptTop.y);
     ctx.lineTo(ptTop.x + rTop, ptTop.y);
@@ -579,13 +805,11 @@ export function renderOleo3D(container) {
     ctx.fillStyle = fillStyle;
     ctx.fill();
 
-    // Bottom rim
     ctx.beginPath();
     ctx.ellipse(ptBot.x, ptBot.y, rBot, Math.max(1.5, rBot * cr), 0, 0, Math.PI * 2);
     ctx.fillStyle = capFill || fillStyle;
     ctx.fill();
 
-    // Top rim
     ctx.beginPath();
     ctx.ellipse(ptTop.x, ptTop.y, rTop, Math.max(1.5, rTop * cr), 0, 0, Math.PI * 2);
     ctx.fillStyle = capFill || fillStyle;
@@ -611,14 +835,12 @@ export function renderOleo3D(container) {
     ctx.restore();
   }
 
-  // Draws the Forged Trunnion A-Frame Arch & Brass MS28889 Charging Valve Head
   function drawTrunnionAndChargingValve(outerTopY, hlTrunnion, hlN2) {
     const pShaftL = project(-46, outerTopY - 12, 0);
     const pShaftR = project(46, outerTopY - 12, 0);
     const sc = (pShaftL.s + pShaftR.s) * 0.5;
 
     ctx.save();
-    // 1. Forged Upper Yoke Arch (A-frame structural crown)
     const archPts = [
       project(-24, outerTopY - 10, 0),
       project(-15, outerTopY - 46, 0),
@@ -644,11 +866,7 @@ export function renderOleo3D(container) {
     ctx.closePath();
 
     const archGrad = makeCylGrad(0, outerTopY - 26, 25, [
-      [0, '#475569'],
-      [0.32, '#cbd5e1'],
-      [0.52, '#f8fafc'],
-      [0.78, '#94a3b8'],
-      [1, '#334155']
+      [0, '#475569'], [0.32, '#cbd5e1'], [0.52, '#f8fafc'], [0.78, '#94a3b8'], [1, '#334155']
     ]);
     ctx.fillStyle = archGrad;
     ctx.fill();
@@ -656,7 +874,6 @@ export function renderOleo3D(container) {
     ctx.lineWidth = hlTrunnion ? 2.0 : 1.25;
     ctx.stroke();
 
-    // 2. Horizontal Machined Trunnion Pivot Bar + End Collars
     const shaftH = Math.max(5, 11 * sc);
     ctx.strokeStyle = '#334155';
     ctx.lineWidth = shaftH + 2.4;
@@ -673,7 +890,6 @@ export function renderOleo3D(container) {
     ctx.lineTo(pShaftR.x, pShaftR.y);
     ctx.stroke();
 
-    // Specular highlight bar along top of trunnion shaft
     ctx.strokeStyle = '#f8fafc';
     ctx.lineWidth = Math.max(1.2, shaftH * 0.24);
     ctx.beginPath();
@@ -681,7 +897,6 @@ export function renderOleo3D(container) {
     ctx.lineTo(pShaftR.x, pShaftR.y - shaftH * 0.22);
     ctx.stroke();
 
-    // Machined bearing end caps on left & right of trunnion
     [pShaftL, pShaftR].forEach((ep) => {
       const capW = Math.max(3, 5.5 * sc);
       const capH = shaftH * 1.22;
@@ -692,32 +907,19 @@ export function renderOleo3D(container) {
       ctx.strokeRect(ep.x - capW / 2, ep.y - capH / 2, capW, capH);
     });
 
-    // 3. Forged Upper Cylinder Crown Collar (sits on top of outer barrel)
     const crownGrad = makeCylGrad(0, outerTopY - 4, 24, [
-      [0, '#475569'],
-      [0.35, '#cbd5e1'],
-      [0.55, '#f1f5f9'],
-      [1, '#334155']
+      [0, '#475569'], [0.35, '#cbd5e1'], [0.55, '#f1f5f9'], [1, '#334155']
     ]);
     drawCylinderY(0, outerTopY - 12, outerTopY + 3, 23, crownGrad, hlTrunnion ? '#38bdf8' : '#94a3b8', 0.98, '#64748b');
 
-    // 4. Brass/Gold MS28889 High-Pressure Schrader Charging Valve!
     const brassGrad = makeCylGrad(0, outerTopY - 22, 8, [
-      [0, '#92400e'],
-      [0.35, '#f59e0b'],
-      [0.55, '#fef08a'],
-      [0.82, '#d97706'],
-      [1, '#78350f']
+      [0, '#92400e'], [0.35, '#f59e0b'], [0.55, '#fef08a'], [0.82, '#d97706'], [1, '#78350f']
     ]);
     const vCol = (hlTrunnion || hlN2) ? '#fde047' : '#d97706';
-    // Valve threaded base stem
     drawCylinderY(0, outerTopY - 20, outerTopY - 8, 4.8, brassGrad, vCol, 1, '#b45309');
-    // Hex wrench nut shoulder
     drawCylinderY(0, outerTopY - 27, outerTopY - 18, 7.2, brassGrad, vCol, 1, '#f59e0b');
-    // Top Schrader cap
     drawCylinderY(0, outerTopY - 33, outerTopY - 26, 4.5, brassGrad, '#fef08a', 1, '#fde047');
 
-    // Fine stainless lockwire from charging valve to yoke lug!
     const lwStart = project(5, outerTopY - 24, 0);
     const lwMid = project(13, outerTopY - 21, 0);
     const lwEnd = project(19, outerTopY - 14, 0);
@@ -734,7 +936,6 @@ export function renderOleo3D(container) {
     ctx.restore();
   }
 
-  // Draws machined cutaway outer barrel walls (realistic thick-walled CAD section with seal grooves & ribs!)
   function drawCutawayBarrelShell(outerTopY, outerBotY, hlBarrel) {
     const pTop = project(0, outerTopY, 0);
     const pBot = project(0, outerBotY, 0);
@@ -744,7 +945,6 @@ export function renderOleo3D(container) {
     const wallW = Math.max(3.2, outerR - innerR);
 
     ctx.save();
-    // Left and right solid machined cutaway section walls
     [-1, 1].forEach((side) => {
       const xOuter = pTop.x + side * outerR;
       const xInner = pTop.x + side * innerR;
@@ -765,7 +965,6 @@ export function renderOleo3D(container) {
       ctx.fill();
       ctx.stroke();
 
-      // Machined O-ring / flange notches along upper & lower wall section (like engineering CAD cutaway)
       const grooveFrac = [0.10, 0.16, 0.22, 0.84, 0.90];
       ctx.fillStyle = '#0f172a';
       grooveFrac.forEach((f) => {
@@ -777,7 +976,6 @@ export function renderOleo3D(container) {
       });
     });
 
-    // Subtle curved glass-like reflection across the open cutaway window so it reads as a 3D cylinder
     const glassGrad = ctx.createLinearGradient(pTop.x - innerR, 0, pTop.x + innerR, 0);
     glassGrad.addColorStop(0, 'rgba(226, 232, 240, 0.18)');
     glassGrad.addColorStop(0.18, 'rgba(255, 255, 255, 0.16)');
@@ -787,19 +985,12 @@ export function renderOleo3D(container) {
     ctx.fillStyle = glassGrad;
     ctx.fillRect(pTop.x - innerR, pTop.y, innerR * 2, pBot.y - pTop.y);
 
-    // Lower gland nut & scraper seal ring assembly at base of outer barrel
     const glandGrad = makeCylGrad(0, outerBotY, 25, [
-      [0, '#334155'],
-      [0.35, '#cbd5e1'],
-      [0.55, '#f8fafc'],
-      [0.85, '#64748b'],
-      [1, '#1e293b']
+      [0, '#334155'], [0.35, '#cbd5e1'], [0.55, '#f8fafc'], [0.85, '#64748b'], [1, '#1e293b']
     ]);
     drawCylinderY(0, outerBotY - 8, outerBotY + 6, 24.5, glandGrad, '#94a3b8', 0.98, '#475569');
-    // Wiper seal dark groove bands
     drawLine3D([-24, outerBotY - 3, 2], [24, outerBotY - 3, 2], '#0f172a', 2.0);
     drawLine3D([-24, outerBotY + 1, 2], [24, outerBotY + 1, 2], '#0f172a', 2.0);
-
     ctx.restore();
   }
 
@@ -850,7 +1041,6 @@ export function renderOleo3D(container) {
     const frontRim = cL.z < cR.z ? ptsRimL : ptsRimR;
     const frontCenter = cL.z < cR.z ? cL : cR;
 
-    // Tire sidewall
     ctx.beginPath();
     frontOuter.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();
@@ -860,7 +1050,6 @@ export function renderOleo3D(container) {
     ctx.lineWidth = highlight ? 2 : 1.3;
     ctx.stroke();
 
-    // Machined split-rim aluminum alloy hub
     ctx.beginPath();
     frontRim.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();
@@ -870,7 +1059,6 @@ export function renderOleo3D(container) {
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Center axle nut cap + lug bolts
     const hubR = Math.max(3, 6.8 * frontCenter.s);
     ctx.beginPath();
     ctx.arc(frontCenter.x, frontCenter.y, hubR, 0, Math.PI * 2);
@@ -881,8 +1069,8 @@ export function renderOleo3D(container) {
     ctx.stroke();
   }
 
-  // Non-overlapping technical callout cards with elbow leader lines
   function drawCallouts(items) {
+    if (state.focusId) return; // Hide floating callout clutter while inspecting a focused part popup
     const compact = W < 440;
     const boxW = compact ? 132 : 186;
     const boxH = compact ? 31 : 34;
@@ -890,7 +1078,6 @@ export function renderOleo3D(container) {
 
     items.forEach(({ worldPos, label, sub, color, side }) => {
       const p = project(worldPos[0], worldPos[1], worldPos[2]);
-      // Skip callouts whose anchor is way outside the viewport when deeply zoomed in
       if (p.x < -80 || p.x > W + 80 || p.y < -60 || p.y > H + 60) return;
 
       const gap = compact ? 28 : 66;
@@ -902,16 +1089,13 @@ export function renderOleo3D(container) {
         for (const r of placed) {
           const xOverlap = tx < r.x + r.w + 8 && tx + boxW + 8 > r.x;
           const yOverlap = ty < r.y + r.h + 8 && ty + boxH + 8 > r.y;
-          if (xOverlap && yOverlap) {
-            ty = r.y + r.h + 9;
-          }
+          if (xOverlap && yOverlap) ty = r.y + r.h + 9;
         }
       }
       ty = Math.max(46, Math.min(H - boxH - 48, ty));
       placed.push({ x: tx, y: ty, w: boxW, h: boxH });
 
       ctx.save();
-      // Crisp bent elbow leader line (CAD style)
       const connectX = side > 0 ? tx : tx + boxW;
       const connectY = ty + boxH / 2;
       const elbowX = side > 0 ? Math.max(p.x + 10, connectX - 18) : Math.min(p.x - 10, connectX + 18);
@@ -924,7 +1108,6 @@ export function renderOleo3D(container) {
       ctx.lineTo(connectX, connectY);
       ctx.stroke();
 
-      // Anchor dot
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(p.x, p.y, 3.6, 0, Math.PI * 2);
@@ -933,16 +1116,12 @@ export function renderOleo3D(container) {
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      // Callout card
       ctx.fillStyle = 'rgba(8, 16, 30, 0.90)';
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(tx, ty, boxW, boxH, 7);
-      } else {
-        ctx.rect(tx, ty, boxW, boxH);
-      }
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(tx, ty, boxW, boxH, 7);
+      else ctx.rect(tx, ty, boxW, boxH);
       ctx.fill();
       ctx.stroke();
 
@@ -965,7 +1144,6 @@ export function renderOleo3D(container) {
     lastTs = now;
     state.time += dt;
 
-    // Smooth camera focus tween (for N2 button / Reset View)
     if (state.camAnim) {
       const k = Math.min(1, dt * 8.5);
       state.yaw += (state.camAnim.yaw - state.yaw) * k;
@@ -979,16 +1157,11 @@ export function renderOleo3D(container) {
         Math.abs(state.camAnim.panY - state.panY) < 0.8 &&
         Math.abs(state.camAnim.yaw - state.yaw) < 0.004;
       if (done) {
-        state.yaw = state.camAnim.yaw;
-        state.pitch = state.camAnim.pitch;
-        state.zoom = state.camAnim.zoom;
-        state.panX = state.camAnim.panX;
-        state.panY = state.camAnim.panY;
+        Object.assign(state, state.camAnim);
         state.camAnim = null;
       }
     }
 
-    // Physics update
     if (state.simulatingDrop) {
       state.dropTimer += dt;
       const staticTarget = 0.55;
@@ -998,23 +1171,14 @@ export function renderOleo3D(container) {
       state.vel += acc * dt;
       state.comp += state.vel * dt;
 
-      if (state.comp > 0.98) {
-        state.comp = 0.98;
-        state.vel = -Math.abs(state.vel) * 0.25;
-      }
-      if (state.comp < 0.0) {
-        state.comp = 0.0;
-        state.vel = Math.abs(state.vel) * 0.2;
-      }
+      if (state.comp > 0.98) { state.comp = 0.98; state.vel = -Math.abs(state.vel) * 0.25; }
+      if (state.comp < 0.0) { state.comp = 0.0; state.vel = Math.abs(state.vel) * 0.2; }
 
       state.wheelSpin += dt * Math.max(0.8, 10 - state.dropTimer * 2.8);
       slider.value = String(Math.round(state.comp * 100));
 
-      if (Math.abs(state.vel) > 0.08) {
-        state.heatGlow = Math.min(1, state.heatGlow + Math.abs(state.vel) * dt * 2.6);
-      } else {
-        state.heatGlow = Math.max(0, state.heatGlow - dt * 0.8);
-      }
+      if (Math.abs(state.vel) > 0.08) state.heatGlow = Math.min(1, state.heatGlow + Math.abs(state.vel) * dt * 2.6);
+      else state.heatGlow = Math.max(0, state.heatGlow - dt * 0.8);
 
       if (state.dropTimer > 3.2 && Math.abs(state.comp - staticTarget) < 0.008 && Math.abs(state.vel) < 0.02) {
         state.simulatingDrop = false;
@@ -1026,11 +1190,26 @@ export function renderOleo3D(container) {
       const diff = state.targetComp - state.comp;
       state.vel = diff * 9.0;
       state.comp += state.vel * dt;
-      if (Math.abs(state.vel) > 0.06) {
-        state.heatGlow = Math.min(1, state.heatGlow + Math.abs(state.vel) * dt * 2.2);
-      } else {
-        state.heatGlow = Math.max(0, state.heatGlow - dt * 0.95);
-      }
+      if (Math.abs(state.vel) > 0.06) state.heatGlow = Math.min(1, state.heatGlow + Math.abs(state.vel) * dt * 2.2);
+      else state.heatGlow = Math.max(0, state.heatGlow - dt * 0.95);
+    }
+
+    // Update animated gas wisps & oil bubbles once per frame
+    const jitter = 0.45 + state.comp * 2.1;
+    for (const g of state.gasWisps) {
+      g.x += g.vx * dt * jitter;
+      g.y += g.vy * dt * jitter;
+      if (g.x < -0.68 || g.x > 0.68) g.vx *= -1;
+      if (g.y < 0.08 || g.y > 0.92) g.vy *= -1;
+      g.x = Math.max(-0.68, Math.min(0.68, g.x));
+      g.y = Math.max(0.08, Math.min(0.92, g.y));
+    }
+    const flowDir = state.vel >= -0.02 ? -1 : 1;
+    const flowSpeed = 0.22 + Math.abs(state.vel) * 2.3;
+    for (const b of state.oilBubbles) {
+      b.y += flowDir * flowSpeed * b.speed * dt;
+      if (b.y < 0) b.y = 1;
+      if (b.y > 1) b.y = 0;
     }
 
     const strokePct = Math.round(state.comp * 100);
@@ -1052,6 +1231,27 @@ export function renderOleo3D(container) {
     const apexY = (torqueTopY + torqueBotY) / 2;
     const kneeDeg = Math.round((2 * Math.asin(Math.min(1, halfSpan / linkLen))) * (180 / Math.PI));
 
+    const orificeY = outerTopY + 76;
+    const oilTopLevel = orificeY - 8 - state.comp * 38;
+    const gasTopY = outerTopY + 5;
+    const n2BotY = Math.max(gasTopY + 14, oilTopLevel);
+    const oilBotY = Math.min(outerBotY - 2, axleY - 16);
+
+    const sbTop = [-116, -116, -10];
+    const sbMid = [-60, -64, -5];
+    const sbBot = [-23, -20, 0];
+    const tTop = [0, torqueTopY, 20];
+    const tApex = [0, apexY, 20 + apexZ];
+    const tBot = [0, torqueBotY, 17];
+
+    const wheelRadius = 40;
+    const wheelWidth = 22;
+    const axleHalf = 42;
+    const leftWheelFront = project(-axleHalf, axleY, 0).z < project(axleHalf, axleY, 0).z;
+    const backX = leftWheelFront ? axleHalf : -axleHalf;
+    const frontX = leftWheelFront ? -axleHalf : axleHalf;
+
+    // Telemetry DOM updates
     const phaseTxt = state.simulatingDrop
       ? '🛬 Touchdown Impact!'
       : strokePct < 10 ? 'In-Flight Extended'
@@ -1062,128 +1262,86 @@ export function renderOleo3D(container) {
     gN2.textContent = `${n2Psi} PSI`;
     gHeat.textContent = `${dampingKw} kW`;
     gAngle.textContent = `${kneeDeg}°`;
-    hudMode.textContent = `${state.xray ? '🔍 X-Ray Cutaway' : '🛡️ Solid Exterior'} · ${phaseTxt} · ${state.zoom.toFixed(1)}x`;
+    const focusedPart = state.focusId ? COMPONENTS.find((c) => c.id === state.focusId) : null;
+    hudMode.textContent = focusedPart
+      ? `🔦 Spotlight: #${focusedPart.num} ${focusedPart.name}`
+      : `${state.xray ? '🔍 X-Ray Cutaway' : '🛡️ Solid Exterior'} · ${phaseTxt} · ${state.zoom.toFixed(1)}x`;
     hudHeat.textContent = state.heatGlow > 0.15
       ? `🔥 SHOCK → HEAT (${dampingKw} kW)`
       : '❄️ Orifice: Equilibrium';
 
-    ctx.clearRect(0, 0, W, H);
-
-    // Hangar floor / runway deck grid
-    const floorY = axleY + 42;
-    ctx.save();
-    const fl1 = project(-135, floorY, -85);
-    const fl2 = project(135, floorY, -85);
-    const fl3 = project(135, floorY, 85);
-    const fl4 = project(-135, floorY, 85);
-    ctx.beginPath();
-    ctx.moveTo(fl1.x, fl1.y);
-    ctx.lineTo(fl2.x, fl2.y);
-    ctx.lineTo(fl3.x, fl3.y);
-    ctx.lineTo(fl4.x, fl4.y);
-    ctx.closePath();
-    ctx.fillStyle = state.comp > 0.08 ? 'rgba(30, 41, 59, 0.50)' : 'rgba(15, 23, 42, 0.22)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.restore();
-
-    const hl = (id) => state.selectedId === id;
-
-    // 1. SIDE BRACE & OVER-CENTER DOWNLOCK (Forged I-Beam Links)
-    const sbTop = [-116, -116, -10];
-    const sbMid = [-60, -64, -5];
-    const sbBot = [-23, -20, 0];
-    drawForgedLink(sbTop, sbMid, 8.8, hl('sidebrace'));
-    drawForgedLink(sbMid, sbBot, 8.8, hl('sidebrace'));
-    // Secondary over-center lock link & tension strut
-    drawForgedLink([-66, -108, -8], sbMid, 4.4, hl('sidebrace'));
-    // Wing clevis bracket
-    const pSbTop = project(sbTop[0], sbTop[1], sbTop[2]);
-    ctx.save();
-    ctx.fillStyle = '#475569';
-    ctx.strokeStyle = hl('sidebrace') ? '#38bdf8' : '#cbd5e1';
-    ctx.lineWidth = 1.4;
-    const brS = Math.max(7, 10 * pSbTop.s);
-    ctx.fillRect(pSbTop.x - brS, pSbTop.y - brS * 0.75, brS * 2, brS * 1.5);
-    ctx.strokeRect(pSbTop.x - brS, pSbTop.y - brS * 0.75, brS * 2, brS * 1.5);
-    ctx.beginPath();
-    ctx.arc(pSbTop.x, pSbTop.y, Math.max(2.5, 3.6 * pSbTop.s), 0, Math.PI * 2);
-    ctx.fillStyle = '#0f172a';
-    ctx.fill();
-    ctx.restore();
-
-    // Glowing green downlock pin at knee joint
-    const pMid = project(sbMid[0], sbMid[1], sbMid[2]);
-    ctx.save();
-    ctx.fillStyle = hl('sidebrace') ? '#f59e0b' : '#22c55e';
-    ctx.beginPath();
-    ctx.arc(pMid.x, pMid.y, Math.max(4, 5.5 * pMid.s), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-    ctx.restore();
-
-    // 2. DUAL MAIN WHEELS & AXLE (Rear wheel first for 3D depth)
-    const wheelRadius = 40;
-    const wheelWidth = 22;
-    const axleHalf = 42;
-    const leftWheelFront = project(-axleHalf, axleY, 0).z < project(axleHalf, axleY, 0).z;
-    const backX = leftWheelFront ? axleHalf : -axleHalf;
-    const frontX = leftWheelFront ? -axleHalf : axleHalf;
-
-    drawWheel(backX, axleY, wheelRadius, wheelWidth, hl('wheels'));
-    drawLine3D([-axleHalf, axleY, 0], [axleHalf, axleY, 0], hl('wheels') ? '#38bdf8' : '#94a3b8', 11);
-
-    // 3. INNER CHROME PISTON (SLIDING TUBE)
-    const pistonGrad = makeCylGrad(0, (outerBotY + axleY) * 0.5, 15, [
-      [0, '#475569'],
-      [0.24, '#cbd5e1'],
-      [0.44, '#ffffff'],
-      [0.64, '#94a3b8'],
-      [0.86, '#e2e8f0'],
-      [1, '#334155']
-    ]);
-    // Lower exposed chrome piston (always solid mirror-chrome below the gland nut!)
-    drawCylinderY(
-      0,
-      outerBotY + 3,
-      axleY + 4,
-      14.5,
-      pistonGrad,
-      hl('piston') ? '#38bdf8' : '#cbd5e1',
-      0.99,
-      '#64748b'
-    );
-
-    // 4. INTERNAL OLEO CHAMBERS (Machined Bore + Luminous Dry N2 + Emerald Oil + Metering Pin)
-    const orificeY = outerTopY + 76;
-    const oilTopLevel = orificeY - 8 - state.comp * 38;
-    const gasTopY = outerTopY + 5;
-    const n2BotY = Math.max(gasTopY + 14, oilTopLevel);
-
+    // Register 3D Hit Regions for direct Click-to-Inspect & Hover
+    state.hitRegions = [];
+    registerPtsHitBox('trunnion', [[-46, outerTopY - 46, 0], [46, outerTopY + 4, 0]], 8, -10);
     if (state.xray) {
-      // Dark machined steel bore backing inside the cutaway
-      const boreGrad = makeCylGrad(0, (outerTopY + outerBotY) * 0.5, 17.5, [
-        [0, '#091120'],
-        [0.45, '#17253d'],
-        [1, '#091120']
-      ]);
-      drawCylinderY(0, gasTopY - 1, outerBotY - 2, 17.4, boreGrad, null, 0.96);
+      registerPtsHitBox('nitrogen', [[-18, gasTopY, 0], [18, n2BotY, 0]], 6, -18);
+      registerPtsHitBox('orifice', [[-18, n2BotY, 0], [18, oilBotY, 0]], 6, -16);
+    }
+    registerPtsHitBox('piston', [[-16, outerBotY, 0], [16, axleY, 0]], 6, -6);
+    registerPtsHitBox('torque', [tTop, tApex, tBot], 10, -25);
+    registerPtsHitBox('sidebrace', [sbTop, sbMid, sbBot], 12, -14);
+    registerPtsHitBox('wheels', [[-axleHalf - 12, axleY - wheelRadius, 0], [axleHalf + 12, axleY + wheelRadius, 0]], 6, 0);
 
-      // 4A. LUMINOUS DRY NITROGEN GAS CHAMBER (Cylindrical radial pressure core + shimmer wisps!)
+    // Modular Component Drawing Helpers (for clean 2-pass Spotlight Isolation!)
+    const drawSideBrace = (isSpot) => {
+      const h = isSpot || state.hoverId === 'sidebrace';
+      ctx.save();
+      if (isSpot) { ctx.shadowColor = '#22c55e'; ctx.shadowBlur = 14; }
+      drawForgedLink(sbTop, sbMid, 8.8, h);
+      drawForgedLink(sbMid, sbBot, 8.8, h);
+      drawForgedLink([-66, -108, -8], sbMid, 4.4, h);
+
+      const pSbTop = project(sbTop[0], sbTop[1], sbTop[2]);
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = h ? '#38bdf8' : '#cbd5e1';
+      ctx.lineWidth = 1.4;
+      const brS = Math.max(7, 10 * pSbTop.s);
+      ctx.fillRect(pSbTop.x - brS, pSbTop.y - brS * 0.75, brS * 2, brS * 1.5);
+      ctx.strokeRect(pSbTop.x - brS, pSbTop.y - brS * 0.75, brS * 2, brS * 1.5);
+      ctx.beginPath();
+      ctx.arc(pSbTop.x, pSbTop.y, Math.max(2.5, 3.6 * pSbTop.s), 0, Math.PI * 2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+
+      const pMid = project(sbMid[0], sbMid[1], sbMid[2]);
+      ctx.fillStyle = h ? '#f59e0b' : '#22c55e';
+      ctx.beginPath();
+      ctx.arc(pMid.x, pMid.y, Math.max(4, 5.5 * pMid.s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const drawPiston = (isSpot) => {
+      const h = isSpot || state.hoverId === 'piston';
+      ctx.save();
+      if (isSpot) { ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14; }
+      const pistonGrad = makeCylGrad(0, (outerBotY + axleY) * 0.5, 15, [
+        [0, '#475569'], [0.24, '#cbd5e1'], [0.44, '#ffffff'], [0.64, '#94a3b8'], [0.86, '#e2e8f0'], [1, '#334155']
+      ]);
+      drawCylinderY(0, outerBotY + 3, axleY + 4, 14.5, pistonGrad, h ? '#38bdf8' : '#cbd5e1', 0.99, '#64748b');
+      if (isSpot) {
+        const glandGrad = makeCylGrad(0, outerBotY, 25, [
+          [0, '#334155'], [0.35, '#cbd5e1'], [0.55, '#f8fafc'], [0.85, '#64748b'], [1, '#1e293b']
+        ]);
+        drawCylinderY(0, outerBotY - 8, outerBotY + 6, 24.5, glandGrad, '#38bdf8', 0.99, '#475569');
+      }
+      ctx.restore();
+    };
+
+    const drawNitrogenChamber = (isSpot) => {
+      const h = isSpot || state.hoverId === 'nitrogen';
+      ctx.save();
+      if (isSpot) { ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 18; }
       const n2CylGrad = makeCylGrad(0, (gasTopY + n2BotY) * 0.5, 17, [
-        [0, 'rgba(3, 105, 161, 0.86)'],
-        [0.26, 'rgba(14, 165, 233, 0.90)'],
-        [0.50, 'rgba(186, 230, 253, 0.96)'],
-        [0.74, 'rgba(14, 165, 233, 0.90)'],
+        [0, 'rgba(3, 105, 161, 0.86)'], [0.26, 'rgba(14, 165, 233, 0.90)'],
+        [0.50, 'rgba(186, 230, 253, 0.96)'], [0.74, 'rgba(14, 165, 233, 0.90)'],
         [1, 'rgba(3, 105, 161, 0.86)']
       ]);
-      drawCylinderY(0, gasTopY, n2BotY, 16.8, n2CylGrad, hl('nitrogen') ? '#7dd3fc' : 'rgba(125,211,252,0.55)', 0.95, 'rgba(56,189,248,0.85)');
+      drawCylinderY(0, gasTopY, n2BotY, 16.8, n2CylGrad, h ? '#bae6fd' : 'rgba(125,211,252,0.55)', 0.96, 'rgba(56,189,248,0.88)');
 
-      // Luminous internal nitrogen pressure glow & shimmering convection wisps
       const pN2Top = project(0, gasTopY, 0);
       const pN2Bot = project(0, n2BotY, 0);
       const pN2Mid = project(0, (gasTopY + n2BotY) * 0.5, 0);
@@ -1195,7 +1353,6 @@ export function renderOleo3D(container) {
       ctx.rect(pN2Mid.x - n2W, pN2Top.y, n2W * 2, n2H);
       ctx.clip();
 
-      // Bright pressurized core bloom
       const coreGlow = ctx.createRadialGradient(pN2Mid.x, pN2Mid.y, 1, pN2Mid.x, pN2Mid.y, Math.max(n2W * 1.4, n2H * 0.65));
       coreGlow.addColorStop(0, `rgba(240, 249, 255, ${(0.55 + state.comp * 0.32).toFixed(2)})`);
       coreGlow.addColorStop(0.45, `rgba(56, 189, 248, ${(0.35 + state.comp * 0.25).toFixed(2)})`);
@@ -1203,21 +1360,12 @@ export function renderOleo3D(container) {
       ctx.fillStyle = coreGlow;
       ctx.fillRect(pN2Mid.x - n2W, pN2Top.y, n2W * 2, n2H);
 
-      // Subtle animated pressurized gas wisps / plasma filaments
-      const jitter = 0.45 + state.comp * 2.1;
       for (const g of state.gasWisps) {
-        g.x += g.vx * dt * jitter;
-        g.y += g.vy * dt * jitter;
-        if (g.x < -0.68 || g.x > 0.68) g.vx *= -1;
-        if (g.y < 0.08 || g.y > 0.92) g.vy *= -1;
-        g.x = Math.max(-0.68, Math.min(0.68, g.x));
-        g.y = Math.max(0.08, Math.min(0.92, g.y));
-
         const gx = pN2Mid.x + g.x * n2W * 0.95;
         const gy = pN2Top.y + g.y * n2H;
         const wr = Math.max(4, (6 + g.size * 7) * pN2Mid.s);
         const wGrad = ctx.createRadialGradient(gx, gy, 0.5, gx, gy, wr);
-        wGrad.addColorStop(0, 'rgba(224, 242, 254, 0.42)');
+        wGrad.addColorStop(0, 'rgba(224, 242, 254, 0.44)');
         wGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
         ctx.fillStyle = wGrad;
         ctx.beginPath();
@@ -1225,37 +1373,36 @@ export function renderOleo3D(container) {
         ctx.fill();
       }
       ctx.restore();
+      ctx.restore();
+    };
 
-      // 4B. EMERALD HYDRAULIC OIL CHAMBER (Below nitrogen meniscus down to piston base)
-      const oilBotY = Math.min(outerBotY - 2, axleY - 16);
+    const drawOrificeAndOil = (isSpot) => {
+      const h = isSpot || state.hoverId === 'orifice';
+      ctx.save();
+      if (isSpot) { ctx.shadowColor = '#22c55e'; ctx.shadowBlur = 16; }
+
       const oilCylGrad = makeCylGrad(0, (n2BotY + oilBotY) * 0.5, 16, [
-        [0, 'rgba(21, 128, 61, 0.88)'],
-        [0.30, 'rgba(34, 197, 94, 0.90)'],
-        [0.52, 'rgba(134, 239, 172, 0.94)'],
-        [0.76, 'rgba(22, 163, 74, 0.88)'],
+        [0, 'rgba(21, 128, 61, 0.88)'], [0.30, 'rgba(34, 197, 94, 0.90)'],
+        [0.52, 'rgba(134, 239, 172, 0.94)'], [0.76, 'rgba(22, 163, 74, 0.88)'],
         [1, 'rgba(20, 83, 45, 0.90)']
       ]);
-      drawCylinderY(0, n2BotY, oilBotY, 16.5, oilCylGrad, '#4ade80', 0.94, 'rgba(74, 222, 128, 0.92)');
+      drawCylinderY(0, n2BotY, oilBotY, 16.5, oilCylGrad, h ? '#86efac' : '#4ade80', 0.95, 'rgba(74, 222, 128, 0.92)');
 
-      // Crisp illuminated gas-oil interface meniscus ring
-      ctx.save();
+      const pN2Bot = project(0, n2BotY, 0);
       const rMen = Math.max(2, 16.5 * pN2Bot.s);
       ctx.strokeStyle = '#e0f2fe';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(pN2Bot.x, pN2Bot.y, rMen, Math.max(1.5, rMen * capRatio()), 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
 
-      // 4C. MACHINED ORIFICE BULKHEAD PLATE & TAPERED METERING PIN
       const pOrifL = project(-17.4, orificeY, 0);
       const pOrifR = project(17.4, orificeY, 0);
       const pGapL = project(-4.6, orificeY, 0);
       const pGapR = project(4.6, orificeY, 0);
       const orifThick = Math.max(3.5, 6.2 * pOrifL.s);
 
-      ctx.save();
-      ctx.strokeStyle = hl('orifice') ? '#f59e0b' : '#cbd5e1';
+      ctx.strokeStyle = h ? '#f59e0b' : '#cbd5e1';
       ctx.lineWidth = orifThick;
       ctx.lineCap = 'butt';
       ctx.beginPath();
@@ -1265,7 +1412,6 @@ export function renderOleo3D(container) {
       ctx.lineTo(pOrifR.x, pOrifR.y);
       ctx.stroke();
 
-      // Bright top bevel on orifice plate
       ctx.strokeStyle = '#f8fafc';
       ctx.lineWidth = Math.max(1, orifThick * 0.25);
       ctx.beginPath();
@@ -1275,7 +1421,6 @@ export function renderOleo3D(container) {
       ctx.lineTo(pOrifR.x, pOrifR.y - orifThick * 0.35);
       ctx.stroke();
 
-      // Machined Tapered Steel Metering Pin rising from piston head through orifice throat
       const pinBaseY = Math.min(outerBotY - 3, axleY - 22);
       const pinTipY = pinBaseY - 82;
       const pTip = project(0, pinTipY, 0);
@@ -1283,7 +1428,7 @@ export function renderOleo3D(container) {
       const pBR = project(4.4, pinBaseY, 0);
       const pinGrad = ctx.createLinearGradient(pBL.x, 0, pBR.x, 0);
       pinGrad.addColorStop(0, '#475569');
-      pinGrad.addColorStop(0.45, hl('orifice') ? '#fde047' : '#f8fafc');
+      pinGrad.addColorStop(0.45, h ? '#fde047' : '#f8fafc');
       pinGrad.addColorStop(1, '#334155');
       ctx.beginPath();
       ctx.moveTo(pTip.x, pTip.y);
@@ -1292,19 +1437,11 @@ export function renderOleo3D(container) {
       ctx.closePath();
       ctx.fillStyle = pinGrad;
       ctx.fill();
-      ctx.strokeStyle = hl('orifice') ? '#f59e0b' : '#94a3b8';
+      ctx.strokeStyle = h ? '#f59e0b' : '#94a3b8';
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.restore();
 
-      // 4D. Animated Hydraulic Oil Bubbles Squeezing Through Orifice + SHOCK → HEAT Thermal Bloom
-      const flowDir = state.vel >= -0.02 ? -1 : 1;
-      const flowSpeed = 0.22 + Math.abs(state.vel) * 2.3;
-      ctx.save();
       for (const b of state.oilBubbles) {
-        b.y += flowDir * flowSpeed * b.speed * dt;
-        if (b.y < 0) b.y = 1;
-        if (b.y > 1) b.y = 0;
         const wy = n2BotY + b.y * Math.max(18, oilBotY - n2BotY);
         const distOrif = Math.abs(wy - orificeY);
         const squeeze = distOrif < 18 ? 0.22 + (distOrif / 18) * 0.78 : 1.0;
@@ -1331,21 +1468,80 @@ export function renderOleo3D(container) {
         ctx.fill();
       }
       ctx.restore();
+    };
 
-      // 4E. Machined Cutaway Outer Barrel Walls & Gland Nut
-      drawCutawayBarrelShell(outerTopY, outerBotY, hl('trunnion') || hl('orifice'));
-    } else {
-      // SOLID EXTERIOR AVIATION WHITE / TITANIUM BARREL MODE
-      const solidGrad = makeCylGrad(0, (outerTopY + outerBotY) * 0.5, 23, [
-        [0, '#64748b'],
-        [0.25, '#e2e8f0'],
-        [0.46, '#ffffff'],
-        [0.75, '#cbd5e1'],
-        [1, '#475569']
+    const drawTorqueLinks = (isSpot) => {
+      const h = isSpot || state.hoverId === 'torque';
+      ctx.save();
+      if (isSpot) { ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14; }
+      drawForgedLink(tTop, tApex, 7.6, h);
+      drawForgedLink(tApex, tBot, 7.6, h);
+      [tTop, tApex, tBot].forEach((pt, idx) => {
+        const pp = project(pt[0], pt[1], pt[2]);
+        ctx.fillStyle = idx === 1 ? (h ? '#f59e0b' : '#38bdf8') : '#475569';
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, Math.max(3.4, 4.8 * pp.s), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+      ctx.restore();
+    };
+
+    const drawWheelsGroup = (isSpot) => {
+      const h = isSpot || state.hoverId === 'wheels';
+      ctx.save();
+      if (isSpot) { ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14; }
+      drawWheel(backX, axleY, wheelRadius, wheelWidth, h);
+      drawLine3D([-axleHalf, axleY, 0], [axleHalf, axleY, 0], h ? '#38bdf8' : '#94a3b8', 11);
+      drawWheel(frontX, axleY, wheelRadius, wheelWidth, h);
+      ctx.restore();
+    };
+
+    // --- RENDER FRAME ---
+    ctx.clearRect(0, 0, W, H);
+
+    // Hangar floor / runway deck grid
+    const floorY = axleY + 42;
+    ctx.save();
+    const fl1 = project(-135, floorY, -85);
+    const fl2 = project(135, floorY, -85);
+    const fl3 = project(135, floorY, 85);
+    const fl4 = project(-135, floorY, 85);
+    ctx.beginPath();
+    ctx.moveTo(fl1.x, fl1.y);
+    ctx.lineTo(fl2.x, fl2.y);
+    ctx.lineTo(fl3.x, fl3.y);
+    ctx.lineTo(fl4.x, fl4.y);
+    ctx.closePath();
+    ctx.fillStyle = state.comp > 0.08 ? 'rgba(30, 41, 59, 0.50)' : 'rgba(15, 23, 42, 0.22)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    // PASS 1: Draw Full Landing Gear Assembly
+    drawSideBrace(false);
+    drawWheel(backX, axleY, wheelRadius, wheelWidth, state.hoverId === 'wheels');
+    drawLine3D([-axleHalf, axleY, 0], [axleHalf, axleY, 0], state.hoverId === 'wheels' ? '#38bdf8' : '#94a3b8', 11);
+    drawPiston(false);
+
+    if (state.xray) {
+      const boreGrad = makeCylGrad(0, (outerTopY + outerBotY) * 0.5, 17.5, [
+        [0, '#091120'], [0.45, '#17253d'], [1, '#091120']
       ]);
-      drawCylinderY(0, outerTopY, outerBotY, 23, solidGrad, hl('trunnion') ? '#38bdf8' : '#94a3b8', 0.99, '#cbd5e1');
+      drawCylinderY(0, gasTopY - 1, outerBotY - 2, 17.4, boreGrad, null, 0.96);
+      drawNitrogenChamber(false);
+      drawOrificeAndOil(false);
+      drawCutawayBarrelShell(outerTopY, outerBotY, state.hoverId === 'trunnion' || state.hoverId === 'orifice');
+    } else {
+      const solidGrad = makeCylGrad(0, (outerTopY + outerBotY) * 0.5, 23, [
+        [0, '#64748b'], [0.25, '#e2e8f0'], [0.46, '#ffffff'], [0.75, '#cbd5e1'], [1, '#475569']
+      ]);
+      drawCylinderY(0, outerTopY, outerBotY, 23, solidGrad, state.hoverId === 'trunnion' ? '#38bdf8' : '#94a3b8', 0.99, '#cbd5e1');
 
-      // Aviation yellow/black servicing placard on exterior barrel
       const pPlac = project(0, outerTopY + 46, 23);
       if (pPlac.z < 20) {
         const pw = Math.max(10, 16 * pPlac.s);
@@ -1360,44 +1556,44 @@ export function renderOleo3D(container) {
         ctx.fillRect(pPlac.x - pw * 0.35, pPlac.y - ph * 0.15, pw * 0.7, ph * 0.22);
         ctx.restore();
       }
-
-      // Lower gland collar
-      const glandGrad = makeCylGrad(0, outerBotY, 25, [
-        [0, '#334155'],
-        [0.45, '#e2e8f0'],
-        [1, '#1e293b']
-      ]);
+      const glandGrad = makeCylGrad(0, outerBotY, 25, [[0, '#334155'], [0.45, '#e2e8f0'], [1, '#1e293b']]);
       drawCylinderY(0, outerBotY - 6, outerBotY + 6, 24.5, glandGrad, '#94a3b8', 0.99, '#475569');
     }
 
-    // 5. FORGED UPPER TRUNNION ARCH & BRASS MS28889 CHARGING VALVE
-    drawTrunnionAndChargingValve(outerTopY, hl('trunnion'), hl('nitrogen'));
+    drawTrunnionAndChargingValve(outerTopY, state.hoverId === 'trunnion', state.hoverId === 'nitrogen');
+    drawTorqueLinks(false);
+    drawWheel(frontX, axleY, wheelRadius, wheelWidth, state.hoverId === 'wheels');
 
-    // 6. ARTICULATING MACHINED TORQUE LINKS (Scissor Links in front +Z)
-    const tTop = [0, torqueTopY, 20];
-    const tApex = [0, apexY, 20 + apexZ];
-    const tBot = [0, torqueBotY, 17];
-    drawForgedLink(tTop, tApex, 7.6, hl('torque'));
-    drawForgedLink(tApex, tBot, 7.6, hl('torque'));
-
-    [tTop, tApex, tBot].forEach((pt, idx) => {
-      const pp = project(pt[0], pt[1], pt[2]);
+    // PASS 2: SPOTLIGHT ISOLATION! Dim everything else & vividly highlight the clicked component!
+    if (state.focusId) {
       ctx.save();
-      ctx.fillStyle = idx === 1 ? (hl('torque') ? '#f59e0b' : '#38bdf8') : '#475569';
-      ctx.beginPath();
-      ctx.arc(pp.x, pp.y, Math.max(3.4, 4.8 * pp.s), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      ctx.fillStyle = 'rgba(5, 10, 20, 0.75)';
+      ctx.fillRect(0, 0, W, H);
       ctx.restore();
-    });
 
-    // Front wheel drawn last for crisp 3D depth sorting
-    drawWheel(frontX, axleY, wheelRadius, wheelWidth, hl('wheels'));
+      if (state.focusId === 'trunnion') {
+        ctx.save();
+        ctx.shadowColor = '#f59e0b';
+        ctx.shadowBlur = 16;
+        drawTrunnionAndChargingValve(outerTopY, true, true);
+        ctx.restore();
+      } else if (state.focusId === 'nitrogen') {
+        drawNitrogenChamber(true);
+      } else if (state.focusId === 'orifice') {
+        drawOrificeAndOil(true);
+      } else if (state.focusId === 'piston') {
+        drawPiston(true);
+      } else if (state.focusId === 'torque') {
+        drawTorqueLinks(true);
+      } else if (state.focusId === 'sidebrace') {
+        drawSideBrace(true);
+      } else if (state.focusId === 'wheels') {
+        drawWheelsGroup(true);
+      }
+    }
 
-    // 7. CLEAN TECHNICAL CALLOUTS (Matches Reference Blueprint)
-    if (state.showLabels) {
+    // Callouts (auto-hidden when Spotlight Popup is open)
+    if (state.showLabels && !state.focusId) {
       const calloutItems = [];
       if (state.xray) {
         calloutItems.push({
