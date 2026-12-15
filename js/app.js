@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { renderHangar2D, stopHangar2DLoops } from './hangar2d.js';
 import { renderLab3D, stopLab3DLoop } from './lab3d.js';
 import { renderOleo3D, stopOleo3DLoop } from './oleo3d.js';
+import { renderGearSwing3D, stopGearSwing3DLoop } from './gearswing3d.js';
 import { renderCalculators } from './calculators.js';
 import { renderEssayPractice, stopEssayTimer } from './essays.js';
 
@@ -21,7 +22,7 @@ const navHistory = [];
 let deferredPrompt = null;
 
 // Exam session state
-let lab3dSubtab = 'turbofan'; // 'turbofan' | 'oleo'
+let lab3dSubtab = 'turbofan'; // 'turbofan' | 'oleo' | 'gearswing'
 let cleanup3DMaximize = null;
 let examSubtab = 'mcq'; // 'mcq' | 'essay'
 let examSession = null;
@@ -79,6 +80,7 @@ function navigate(tab, pushHistory = true) {
   stopHangar2DLoops();
   stopLab3DLoop();
   stopOleo3DLoop();
+  stopGearSwing3DLoop();
   if (cleanup3DMaximize) { cleanup3DMaximize(); cleanup3DMaximize = null; }
   if (tab !== 'exam') stopEssayTimer();
 
@@ -119,11 +121,13 @@ function renderLab3DView() {
   const el = document.getElementById('view-lab3d');
   stopLab3DLoop();
   stopOleo3DLoop();
+  stopGearSwing3DLoop();
 
   el.innerHTML = `
     <div class="subtabs" id="lab3d-subtabs">
       <button class="subtab-btn ${lab3dSubtab === 'turbofan' ? 'active' : ''}" data-l3sub="turbofan">🌀 M15 Turbofan Engine</button>
       <button class="subtab-btn ${lab3dSubtab === 'oleo' ? 'active' : ''}" data-l3sub="oleo">🛞 M11 Oleo Landing Gear</button>
+      <button class="subtab-btn ${lab3dSubtab === 'gearswing' ? 'active' : ''}" data-l3sub="gearswing">🛫 M11 Gear Swing Test</button>
     </div>
     <div id="lab3d-stage"></div>
   `;
@@ -143,6 +147,8 @@ function renderLab3DView() {
   const stage = el.querySelector('#lab3d-stage');
   if (lab3dSubtab === 'oleo') {
     renderOleo3D(stage);
+  } else if (lab3dSubtab === 'gearswing') {
+    renderGearSwing3D(stage);
   } else {
     renderLab3D(stage);
   }
@@ -198,7 +204,6 @@ function attach3DMaximize(rootEl) {
 
   const onFsChange = () => {
     if (activeWrap && !document.fullscreenElement) {
-      // User pressed Esc or exited native fullscreen
       exitMaximize(true);
     } else if (activeWrap && document.fullscreenElement === activeWrap) {
       triggerResizeBurst();
@@ -258,6 +263,7 @@ function renderHome() {
       <button class="dock-tile" data-act="essay7"><span class="dock-ico">✍️</span><span><span class="dock-name">M07 Essay Trainer</span><span class="dock-sub">20m timer + EASA rubric</span></span></button>
       <button class="dock-tile" data-act="mockall"><span class="dock-ico">⏱️</span><span><span class="dock-name">Timed 20-Q Mock</span><span class="dock-sub">75s/Q exam simulation</span></span></button>
       <button class="dock-tile" data-act="oleo3d"><span class="dock-ico">🛞</span><span><span class="dock-name">3D Oleo Gear Lab</span><span class="dock-sub">Cutaway, Oil &amp; N₂ Spring</span></span></button>
+      <button class="dock-tile" data-act="gearswing3d"><span class="dock-ico">🛫</span><span><span class="dock-name">3D Gear Swing Test</span><span class="dock-sub">Jacks &amp; Three Greens</span></span></button>
       <button class="dock-tile" data-act="turbo3d"><span class="dock-ico">🧊</span><span><span class="dock-name">3D Turbofan Lab</span><span class="dock-sub">Orbit &amp; Exploded view</span></span></button>
       <button class="dock-tile" data-go="hangar2d"><span class="dock-ico">🔥</span><span><span class="dock-name">2D Hangar &amp; Jet Lab</span><span class="dock-sub">Cutaway, Wind Tunnel</span></span></button>
       <button class="dock-tile" data-go="calc"><span class="dock-ico">🧮</span><span><span class="dock-name">Aviation Unit Converter</span><span class="dock-sub">ISA, Torque, Jet-A1</span></span></button>
@@ -290,7 +296,7 @@ function renderHome() {
                 <button class="btn btn-sm btn-primary" data-prac="${m.id}">🎯 Practice</button>
                 <button class="btn btn-sm btn-warn" data-mock="${m.id}">⏱️ Mock</button>
                 ${m.essayCount ? `<button class="btn btn-sm" data-essay-mod="${m.id}">✍️ Essays</button>` : ''}
-                ${m.id === 'M11' ? `<button class="btn btn-sm" data-oleo-mod="M11">🛞 3D Oleo</button>` : ''}
+                ${m.id === 'M11' ? `<button class="btn btn-sm" data-oleo-mod="M11">🛞 3D Oleo</button><button class="btn btn-sm" data-swing-mod="M11">🛫 Gear Swing</button>` : ''}
               </div>
             </div>
           `;
@@ -304,6 +310,7 @@ function renderHome() {
   el.querySelector('[data-act="mockall"]').addEventListener('click', () => startQuiz('ALL', 'mock', 20));
   el.querySelector('[data-act="essay7"]').addEventListener('click', () => openEssayPractice());
   el.querySelector('[data-act="oleo3d"]').addEventListener('click', () => openLab3D('oleo'));
+  el.querySelector('[data-act="gearswing3d"]').addEventListener('click', () => openLab3D('gearswing'));
   el.querySelector('[data-act="turbo3d"]').addEventListener('click', () => openLab3D('turbofan'));
   el.querySelector('[data-act="weak"]').addEventListener('click', () => {
     if (!store.state.weakIds.length) { showToast('No weak questions yet—take a quiz first!'); return; }
@@ -314,6 +321,7 @@ function renderHome() {
   el.querySelectorAll('[data-mock]').forEach((b) => b.addEventListener('click', () => startQuiz(b.dataset.mock, 'mock')));
   el.querySelectorAll('[data-essay-mod]').forEach((b) => b.addEventListener('click', () => openEssayPractice()));
   el.querySelectorAll('[data-oleo-mod]').forEach((b) => b.addEventListener('click', () => openLab3D('oleo')));
+  el.querySelectorAll('[data-swing-mod]').forEach((b) => b.addEventListener('click', () => openLab3D('gearswing')));
 }
 
 // Module Notes & Scratchpad Modal
@@ -364,7 +372,6 @@ function startQuiz(modId = 'ALL', mode = 'practice', limit = 0) {
   else if (modId === 'WEAK') pool = all.filter((q) => store.state.weakIds.includes(q.id));
   else pool = all.filter((q) => q.mod === modId);
 
-  // Shuffle
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -378,10 +385,10 @@ function startQuiz(modId = 'ALL', mode = 'practice', limit = 0) {
 
   examSession = {
     modId,
-    mode, // 'practice' | 'mock'
+    mode,
     questions: pool,
     index: 0,
-    answers: {},    // { idx: optIdx }
+    answers: {},
     flagged: new Set(),
     finished: false,
     secondsLeft: pool.length * APP_CONFIG.secondsPerMcq
