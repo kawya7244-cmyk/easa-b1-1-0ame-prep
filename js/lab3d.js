@@ -1,7 +1,8 @@
-// Phase 2C-1 (v1.3.3): Realistic 3D M15 High-Bypass Turbofan Engine (ATA 72 / EASA M15)
-// Inspired by engineering CAD cutaways: bolted flanged casings, converging multi-stage axial
-// compressor, color-coded external fuel/oil/bleed manifolds, brass combustion cans, coaxial N1/N2
-// shafts, expanding HP/LP turbines, cursor/pinch-tracked zoom + pan, and click-to-inspect spotlight.
+// Phase 2C-2 (v1.3.4): Realistic 3D M15 High-Bypass Turbofan Engine (ATA 72 / EASA M15)
+// Depth-sorted 3D CAD cutaway renderer with solid hub/casing occlusion (fixes steep-angle overlap),
+// converging multi-stage axial compressor, color-coded external fuel/oil/bleed manifolds,
+// brass combustion cans, coaxial N1/N2 shafts, expanding HP/LP turbines, cursor/pinch-tracked
+// zoom + pan, and click-to-inspect spotlight.
 
 let rafId = null;
 let resizeHandler = null;
@@ -168,13 +169,13 @@ export function renderLab3D(container) {
     n1Angle: 0,
     n2Angle: 0,
     time: 0,
-    flowParticles: Array.from({ length: 44 }, (_, i) => ({
+    flowParticles: Array.from({ length: 40 }, (_, i) => ({
       t: Math.random(),
-      lane: i % 3, // 0 = top bypass, 1 = core, 2 = bottom bypass
-      rFrac: 0.25 + Math.random() * 0.65,
+      lane: i % 3,
+      rFrac: 0.28 + Math.random() * 0.62,
       speed: 0.75 + Math.random() * 0.55
     })),
-    hitRegions: []       // populated every frame for accurate 3D click/hover picking
+    hitRegions: []
   };
 
   container.innerHTML = `
@@ -288,7 +289,6 @@ export function renderLab3D(container) {
   let W = 640;
   let H = 430;
 
-  // Stop wheel/pointer events inside popup from zooming or orbiting the 3D canvas
   ['pointerdown', 'pointermove', 'wheel', 'click', 'dblclick'].forEach((ev) => {
     popupEl.addEventListener(ev, (e) => e.stopPropagation());
   });
@@ -329,6 +329,13 @@ export function renderLab3D(container) {
   function resetCamera(clearFocus = true) {
     if (clearFocus) setFocusPart(null);
     state.camAnim = { yaw: 0.24, pitch: 0.14, zoom: 1.0, panX: 0, panY: 0 };
+  }
+
+  function setFocusPart(id) {
+    state.focusId = id;
+    state.popupMinimized = false;
+    renderPopup();
+    updateHud();
   }
 
   function renderPopup() {
@@ -409,46 +416,91 @@ export function renderLab3D(container) {
           pitch: fc.pitch,
           zoom: fc.zoom,
           panX: fc.panX * scaleW,
-          panY: fc.panY
+          panY: fc.panY * scaleW
         };
       });
       popupEl.querySelector('#pp-all').addEventListener('click', () => resetCamera(true));
     }
   }
 
-  function setFocusPart(id) {
-    state.focusId = id;
-    state.popupMinimized = false;
-    // If focusing an internal part while in exterior solid mode, auto-open cutaway so the user sees it clearly!
-    if (id && id !== 'manifolds' && id !== 'intake' && id !== 'exhaust' && !state.cutaway) {
-      state.cutaway = true;
-      cutBtn.textContent = '🔍 Cutaway: ON';
-    }
-    renderPopup();
+  function updateHud() {
+    const modeStr = state.cutaway ? '🔍 CAD Cutaway' : '🛡️ Bolted Exterior';
+    const expStr = state.explode > 0.05 ? ` · Explode ${Math.round(state.explode * 100)}%` : '';
+    const partObj = ENGINE_PARTS.find((p) => p.id === state.focusId);
+    hudMode.textContent = partObj
+      ? `${modeStr} · #${partObj.num} ${partObj.name}`
+      : `${modeStr}${expStr} · ${state.zoom.toFixed(1)}x · Click Any Part`;
+
+    const t = state.throttle;
+    const n1 = 24 + t * 76;
+    const n2 = 58 + t * 42;
+    const egt = 390 + t * 520;
+    const thrust = 8 + Math.pow(t, 1.45) * 116;
+
+    hudRpm.textContent = `⚡ N1 ${n1.toFixed(1)}% · N2 ${n2.toFixed(1)}% · EGT ${Math.round(egt)}°C`;
+    tgN1.textContent = `${n1.toFixed(1)}%`;
+    tgN2.textContent = `${n2.toFixed(1)}%`;
+    tgEgt.textContent = `${Math.round(egt)} °C`;
+    tgThr.textContent = `${Math.round(thrust)} kN`;
+
+    let reg = 'Cruise';
+    if (t >= 0.96) reg = 'TOGA Max';
+    else if (t >= 0.82) reg = 'MCT / Climb';
+    else if (t >= 0.55) reg = 'Cruise Climb';
+    else if (t >= 0.35) reg = 'Approach';
+    else reg = 'Flight Idle';
+    thrLbl.textContent = `${Math.round(t * 100)}% · ${reg}`;
+
+    expLbl.textContent = state.explode < 0.02
+      ? '0% · Assembled'
+      : `${Math.round(state.explode * 100)}% · Axial Exploded`;
+
+    cutBtn.textContent = state.cutaway ? '🔍 Cutaway: ON' : '🛡️ Cutaway: OFF';
+    cutBtn.classList.toggle('btn-warn', state.cutaway);
+    expBtn.textContent = state.explode > 0.05 ? '💥 Explode: ON' : '💥 Explode: OFF';
+    expBtn.classList.toggle('btn-warn', state.explode > 0.05);
+    labelsBtn.textContent = state.showLabels ? '🏷️ Callouts: ON' : '🏷️ Callouts: OFF';
   }
 
-  function toggleCutaway() {
-    state.cutaway = !state.cutaway;
-    cutBtn.textContent = state.cutaway ? '🔍 Cutaway: ON' : '🛡️ Exterior: Bolted Casing';
-  }
+  // Controls binding
+  cutBtn.addEventListener('click', () => { state.cutaway = !state.cutaway; updateHud(); });
+  container.querySelector('#turbo-quick-cut').addEventListener('click', () => { state.cutaway = !state.cutaway; updateHud(); });
 
   function toggleExplode() {
-    const next = state.explode > 0.25 ? 0 : 0.72;
-    state.explode = next;
-    expSlider.value = String(Math.round(next * 100));
-    updateControlLabels();
+    state.explode = state.explode > 0.1 ? 0 : 0.72;
+    expSlider.value = Math.round(state.explode * 100);
+    updateHud();
   }
+  expBtn.addEventListener('click', toggleExplode);
+  container.querySelector('#turbo-quick-exp').addEventListener('click', toggleExplode);
 
-  function updateControlLabels() {
-    const tPct = Math.round(state.throttle * 100);
-    const tMode = tPct >= 92 ? 'TOGA Max Thrust' : tPct >= 70 ? 'Climb / Cruise' : tPct >= 40 ? 'Approach' : 'Flight Idle';
-    thrLbl.textContent = `${tPct}% · ${tMode}`;
-    const ePct = Math.round(state.explode * 100);
-    expLbl.textContent = ePct === 0 ? '0% · Assembled' : `${ePct}% · Modules Separated`;
-    expBtn.textContent = ePct > 5 ? '💥 Explode: ON' : '💥 Explode: OFF';
-  }
+  labelsBtn.addEventListener('click', () => { state.showLabels = !state.showLabels; updateHud(); });
 
-  // UI Listeners
+  container.querySelector('#turbo-toga-btn').addEventListener('click', () => {
+    state.throttle = 1.0;
+    thrSlider.value = 100;
+    updateHud();
+  });
+  container.querySelector('#turbo-idle-btn').addEventListener('click', () => {
+    state.throttle = 0.25;
+    thrSlider.value = 25;
+    updateHud();
+  });
+
+  thrSlider.addEventListener('input', () => {
+    state.throttle = Number(thrSlider.value) / 100;
+    updateHud();
+  });
+  expSlider.addEventListener('input', () => {
+    state.explode = Number(expSlider.value) / 100;
+    updateHud();
+  });
+
+  container.querySelector('#turbo-reset-btn').addEventListener('click', () => resetCamera(true));
+  container.querySelector('#turbo-quick-reset').addEventListener('click', () => resetCamera(true));
+  container.querySelector('#turbo-zoom-in').addEventListener('click', () => zoomAtPoint(state.zoom * 1.24, W * 0.5, H * 0.52));
+  container.querySelector('#turbo-zoom-out').addEventListener('click', () => zoomAtPoint(state.zoom / 1.24, W * 0.5, H * 0.52));
+
   container.querySelectorAll('[data-epart]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.epart;
@@ -456,101 +508,55 @@ export function renderLab3D(container) {
     });
   });
 
-  thrSlider.addEventListener('input', () => {
-    state.throttle = Number(thrSlider.value) / 100;
-    updateControlLabels();
-  });
+  // Resize handling
+  function resize() {
+    const rect = wrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(320, Math.round(rect.width));
+    H = Math.max(320, Math.round(rect.height || 430));
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = `${W}px`;
+    canvas.style.height = `${H}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    clampPan();
+  }
+  resize();
+  resizeHandler = resize;
+  window.addEventListener('resize', resizeHandler);
 
-  expSlider.addEventListener('input', () => {
-    state.explode = Number(expSlider.value) / 100;
-    updateControlLabels();
-  });
+  // Pointer orbit, pan, pinch zoom, hover & click picking
+  const pointers = new Map();
+  let dragStart = null;
+  let movedDist = 0;
+  let lastPinchDist = null;
 
-  cutBtn.addEventListener('click', toggleCutaway);
-  container.querySelector('#turbo-quick-cut').addEventListener('click', toggleCutaway);
-  expBtn.addEventListener('click', toggleExplode);
-  container.querySelector('#turbo-quick-exp').addEventListener('click', toggleExplode);
-
-  labelsBtn.addEventListener('click', () => {
-    state.showLabels = !state.showLabels;
-    labelsBtn.textContent = state.showLabels ? '🏷️ Callouts: ON' : '🏷️ Callouts: OFF';
-  });
-
-  container.querySelector('#turbo-toga-btn').addEventListener('click', () => {
-    state.throttle = 1.0;
-    thrSlider.value = '100';
-    updateControlLabels();
-  });
-  container.querySelector('#turbo-idle-btn').addEventListener('click', () => {
-    state.throttle = 0.25;
-    thrSlider.value = '25';
-    updateControlLabels();
-  });
-
-  container.querySelector('#turbo-reset-btn').addEventListener('click', () => resetCamera(true));
-  container.querySelector('#turbo-quick-reset').addEventListener('click', () => resetCamera(true));
-  container.querySelector('#turbo-zoom-in').addEventListener('click', () => zoomAtPoint(state.zoom * 1.24, W * 0.50, H * 0.52));
-  container.querySelector('#turbo-zoom-out').addEventListener('click', () => zoomAtPoint(state.zoom / 1.24, W * 0.50, H * 0.52));
-
-  // Hit-testing helper for click & hover
-  function hitTestPart(mx, my) {
+  function hitTest(mx, my) {
+    // Check front-most hit regions first
     let best = null;
-    for (const r of state.hitRegions) {
+    let bestZ = -Infinity;
+    for (let i = 0; i < state.hitRegions.length; i++) {
+      const r = state.hitRegions[i];
       if (mx >= r.x1 && mx <= r.x2 && my >= r.y1 && my <= r.y2) {
-        if (!best || r.z < best.z) best = r;
+        if (r.z > bestZ) {
+          bestZ = r.z;
+          best = r.id;
+        }
       }
     }
-    return best ? best.id : null;
+    return best;
   }
 
-  // Pointer, Click-to-Inspect, Hover, Wheel Zoom, Double-Click, Pinch + Pan
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
-  canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-    zoomAtPoint(state.zoom * factor, mx, my);
-  }, { passive: false });
-
-  canvas.addEventListener('dblclick', (e) => {
-    const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    if (state.zoom > 1.9) resetCamera(false);
-    else zoomAtPoint(state.zoom * 1.65, mx, my);
-  });
-
-  const pointers = new Map();
-  let lastPinchDist = null;
-  let lastPinchMid = null;
-  let panMode = false;
-  let downPos = null;
-  let pointerMoved = false;
-  let hadMultiTouch = false;
-
   canvas.addEventListener('pointerdown', (e) => {
-    state.camAnim = null;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     canvas.setPointerCapture(e.pointerId);
-
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    state.camAnim = null;
     if (pointers.size === 1) {
-      panMode = (e.button === 2 || e.button === 1 || e.shiftKey);
-      downPos = { x: e.clientX, y: e.clientY, button: e.button };
-      pointerMoved = false;
-      hadMultiTouch = false;
+      dragStart = { x: e.clientX, y: e.clientY, yaw: state.yaw, pitch: state.pitch, panX: state.panX, panY: state.panY, isPan: e.button === 2 || e.shiftKey };
+      movedDist = 0;
     } else if (pointers.size === 2) {
-      panMode = false;
-      hadMultiTouch = true;
-      pointerMoved = true;
       const pts = Array.from(pointers.values());
       lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      lastPinchMid = {
-        x: (pts[0].x + pts[1].x) * 0.5,
-        y: (pts[0].y + pts[1].y) * 0.5
-      };
     }
   });
 
@@ -559,842 +565,511 @@ export function renderLab3D(container) {
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
 
-    if (!pointers.has(e.pointerId)) {
-      // Hover detection on desktop
-      const hit = hitTestPart(mx, my);
-      state.hoverId = hit;
-      canvas.style.cursor = hit ? 'pointer' : 'grab';
-      if (hit) {
-        const part = ENGINE_PARTS.find((p) => p.id === hit);
-        hoverPill.textContent = `👆 Click to inspect: ${part.name}`;
-        hoverPill.classList.remove('hidden');
-      } else {
-        hoverPill.classList.add('hidden');
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lastPinchDist && dist > 10) {
+          const midX = (pts[0].x + pts[1].x) * 0.5 - rect.left;
+          const midY = (pts[0].y + pts[1].y) * 0.5 - rect.top;
+          zoomAtPoint(state.zoom * (dist / lastPinchDist), midX, midY);
+        }
+        lastPinchDist = dist;
+        return;
+      }
+      if (dragStart) {
+        const dx = e.clientX - dragStart.x;
+        const dy = e.clientY - dragStart.y;
+        movedDist = Math.max(movedDist, Math.hypot(dx, dy));
+        if (dragStart.isPan) {
+          state.panX = dragStart.panX + dx;
+          state.panY = dragStart.panY + dy;
+          clampPan();
+        } else {
+          state.yaw = dragStart.yaw + dx * 0.0085;
+          state.pitch = Math.max(-1.05, Math.min(1.05, dragStart.pitch + dy * 0.0075));
+        }
       }
       return;
     }
 
-    const prev = pointers.get(e.pointerId);
-    const curr = { x: e.clientX, y: e.clientY };
-    pointers.set(e.pointerId, curr);
-
-    if (downPos && Math.hypot(curr.x - downPos.x, curr.y - downPos.y) > 7) {
-      pointerMoved = true;
-    }
-
-    if (pointers.size === 1) {
-      const dx = curr.x - prev.x;
-      const dy = curr.y - prev.y;
-      if (panMode || e.buttons === 2 || e.buttons === 4 || e.shiftKey) {
-        state.panX += dx;
-        state.panY += dy;
-        clampPan();
-      } else {
-        state.yaw += dx * 0.010;
-        state.pitch = Math.max(-0.55, Math.min(0.55, state.pitch + dy * 0.008));
+    const hit = hitTest(mx, my);
+    state.hoverId = hit;
+    canvas.style.cursor = hit ? 'pointer' : 'grab';
+    if (hit) {
+      const p = ENGINE_PARTS.find((x) => x.id === hit);
+      if (p) {
+        hoverPill.textContent = `🔎 Click to Inspect #${p.num}: ${p.name}`;
+        hoverPill.classList.remove('hidden');
       }
-    } else if (pointers.size === 2) {
-      const pts = Array.from(pointers.values());
-      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      const mid = {
-        x: (pts[0].x + pts[1].x) * 0.5,
-        y: (pts[0].y + pts[1].y) * 0.5
-      };
-      if (lastPinchMid) {
-        state.panX += mid.x - lastPinchMid.x;
-        state.panY += mid.y - lastPinchMid.y;
-        clampPan();
-      }
-      if (lastPinchDist && lastPinchDist > 10) {
-        zoomAtPoint(state.zoom * (dist / lastPinchDist), mid.x - rect.left, mid.y - rect.top);
-      }
-      lastPinchDist = dist;
-      lastPinchMid = mid;
+    } else {
+      hoverPill.classList.add('hidden');
     }
   });
 
-  const endPointer = (e) => {
-    const wasSingleClick =
-      pointers.size === 1 &&
-      !pointerMoved &&
-      !hadMultiTouch &&
-      downPos &&
-      downPos.button === 0;
-
-    pointers.delete(e.pointerId);
-    if (pointers.size < 2) {
-      lastPinchDist = null;
-      lastPinchMid = null;
+  function endPointer(e) {
+    if (pointers.has(e.pointerId)) {
+      pointers.delete(e.pointerId);
     }
-    if (pointers.size === 0) panMode = false;
-
-    if (wasSingleClick) {
-      const rect = canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const hit = hitTestPart(mx, my);
-      if (hit) {
-        setFocusPart(hit);
-      } else if (state.focusId) {
-        // Clicking empty dark background exits Spotlight Mode cleanly
-        setFocusPart(null);
+    if (pointers.size < 2) lastPinchDist = null;
+    if (pointers.size === 0 && dragStart) {
+      if (movedDist < 7) {
+        const rect = canvas.getBoundingClientRect();
+        const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+        if (hit) {
+          setFocusPart(state.focusId === hit ? null : hit);
+        } else if (state.focusId) {
+          setFocusPart(null);
+        }
       }
+      dragStart = null;
     }
-  };
+  }
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
-  canvas.addEventListener('pointerleave', () => {
-    state.hoverId = null;
-    hoverPill.classList.add('hidden');
-  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // Canvas DPI Resize
-  function fitCanvas() {
-    const rect = wrap.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = Math.max(280, Math.floor(rect.width));
-    H = Math.max(320, Math.floor(rect.height));
-    canvas.width = Math.floor(W * dpr);
-    canvas.height = Math.floor(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  fitCanvas();
-  resizeHandler = fitCanvas;
-  window.addEventListener('resize', resizeHandler);
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    zoomAtPoint(state.zoom * factor, e.clientX - rect.left, e.clientY - rect.top);
+    updateHud();
+  }, { passive: false });
 
-  // 3D Projection (X = axial engine centerline left->right, Y = vertical, Z = depth)
+  // =========================================================================
+  // 3D DEPTH-SORTED CAD RENDERER (Eliminates steep-angle "scrambled" overlap)
+  // =========================================================================
   function project(x, y, z) {
     const cy = Math.cos(state.yaw);
     const sy = Math.sin(state.yaw);
     const cp = Math.cos(state.pitch);
     const sp = Math.sin(state.pitch);
 
+    // Rotate around Y (yaw)
     const x1 = x * cy - z * sy;
     const z1 = x * sy + z * cy;
+    // Rotate around X (pitch)
     const y2 = y * cp - z1 * sp;
     const z2 = y * sp + z1 * cp;
 
-    const fov = 620;
-    const camDist = 540;
-    const scale = fov / Math.max(180, camDist + z2);
-    const baseScale = (Math.min(W * 0.72, H) / 315) * state.zoom;
-
+    const fov = 760;
+    const camZ = 620;
+    const scale = (fov / (camZ - z2)) * state.zoom * Math.min(1.18, W / 640);
     return {
-      x: W * 0.50 + state.panX + x1 * scale * baseScale,
-      y: H * 0.52 + state.panY + y2 * scale * baseScale,
+      x: W * 0.50 + state.panX + x1 * scale,
+      y: H * 0.52 + state.panY + y2 * scale,
       z: z2,
-      s: scale * baseScale
+      s: scale
     };
   }
 
-  function registerHitBox(id, xMin, xMax, yMin, yMax, zSpan = 36, zBias = 0) {
-    const pts = [
-      project(xMin, yMin, 0),
-      project(xMax, yMin, 0),
-      project(xMin, yMax, 0),
-      project(xMax, yMax, 0),
-      project((xMin + xMax) * 0.5, (yMin + yMax) * 0.5, -zSpan),
-      project((xMin + xMax) * 0.5, (yMin + yMax) * 0.5, zSpan)
-    ];
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity;
-    for (const p of pts) {
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.y > maxY) maxY = p.y;
-      if (p.z < minZ) minZ = p.z;
-    }
-    state.hitRegions.push({
-      id,
-      x1: minX - 5,
-      x2: maxX + 5,
-      y1: minY - 5,
-      y2: maxY + 5,
-      z: minZ + zBias
-    });
+  function partAlpha(partId) {
+    if (!state.focusId) return 1.0;
+    return state.focusId === partId ? 1.0 : 0.14;
   }
 
-  // Draws a horizontal frustum / cylinder along X-axis with realistic metallic cylindrical shading
-  function drawFrustumX(x1, r1, x2, r2, stops, strokeCol, alpha = 1, cutTop = false) {
-    const p1 = project(x1, 0, 0);
-    const p2 = project(x2, 0, 0);
-    const rad1 = Math.max(1.5, r1 * p1.s);
-    const rad2 = Math.max(1.5, r2 * p2.s);
-    const ellipX = Math.min(0.46, Math.abs(Math.sin(state.yaw)) * 0.52 + 0.14);
-
-    const midY = (p1.y + p2.y) * 0.5;
-    const maxR = Math.max(rad1, rad2);
-    const grad = ctx.createLinearGradient(0, midY - maxR, 0, midY + maxR);
-    stops.forEach(([pos, col]) => grad.addColorStop(pos, col));
-
-    ctx.save();
-    ctx.globalAlpha = alpha;
-
-    const topMul = cutTop ? 0.08 : -1;
-    ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y + rad1 * topMul);
-    ctx.lineTo(p2.x, p2.y + rad2 * topMul);
-    ctx.lineTo(p2.x, p2.y + rad2);
-    ctx.lineTo(p1.x, p1.y + rad1);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    if (strokeCol) {
-      ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = 1.15;
-      ctx.stroke();
-    }
-
-    // End rings (full or lower half if cutaway)
-    const startA = cutTop ? 0 : 0;
-    const endA = cutTop ? Math.PI : Math.PI * 2;
-    [
-      { p: p1, r: rad1 },
-      { p: p2, r: rad2 }
-    ].forEach(({ p, r }) => {
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y, Math.max(1.2, r * ellipX), r, 0, startA, endA);
-      if (strokeCol) {
-        ctx.strokeStyle = strokeCol;
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-      }
-    });
-
-    ctx.restore();
+  function isHighlighted(partId) {
+    return state.focusId === partId || state.hoverId === partId;
   }
 
-  // Draws a bolted CAD flange collar ring at axial position x
-  function drawBoltedFlange(x, rInner, rOuter, bolts = 14, highlight = false, cutTop = false) {
-    const p = project(x, 0, 0);
-    const rOut = Math.max(2, rOuter * p.s);
-    const rIn = Math.max(1.5, rInner * p.s);
-    const ex = Math.min(0.45, Math.abs(Math.sin(state.yaw)) * 0.52 + 0.14);
-
-    ctx.save();
-    ctx.strokeStyle = highlight ? '#38bdf8' : '#cbd5e1';
-    ctx.lineWidth = Math.max(2, (rOut - rIn) * 0.72);
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y, ((rOut + rIn) * 0.5) * ex, (rOut + rIn) * 0.5, 0, cutTop ? 0 : 0, cutTop ? Math.PI : Math.PI * 2);
-    ctx.stroke();
-
-    // Bolt heads around flange perimeter
-    const rMid = (rInner + rOuter) * 0.5;
-    for (let i = 0; i < bolts; i++) {
-      const a = (i / bolts) * Math.PI * 2;
-      const by = Math.sin(a) * rMid;
-      const bz = Math.cos(a) * rMid;
-      if (cutTop && by < -4) continue;
-      const bp = project(x, by, bz);
-      if (bp.z > 30) continue;
-      ctx.fillStyle = highlight ? '#7dd3fc' : '#e2e8f0';
-      ctx.beginPath();
-      ctx.arc(bp.x, bp.y, Math.max(1.2, 2.0 * bp.s), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+  function shadeHex(hex, factor) {
+    const c = hex.replace('#', '');
+    const r = Math.min(255, Math.max(0, Math.round(parseInt(c.slice(0, 2), 16) * factor)));
+    const g = Math.min(255, Math.max(0, Math.round(parseInt(c.slice(2, 4), 16) * factor)));
+    const b = Math.min(255, Math.max(0, Math.round(parseInt(c.slice(4, 6), 16) * factor)));
+    return `rgb(${r},${g},${b})`;
   }
 
-  // Draws a rotating multi-blade axial disc (Fan, LPC, HPC, HPT, LPT)
-  function drawRotorStage(x, rHub, rTip, bladeCount, spinAngle, bladeColor, edgeColor, highlight = false, bladeWidth = 4.2) {
-    // Draw blades sorted back-to-front by Z
-    const blades = [];
-    for (let i = 0; i < bladeCount; i++) {
-      const a = (i / bladeCount) * Math.PI * 2 + spinAngle;
-      const cy = Math.sin(a);
-      const cz = Math.cos(a);
-      const pHub = project(x, cy * rHub, cz * rHub);
-      const pTip = project(x + 2.2, cy * rTip, cz * rTip);
-      blades.push({ pHub, pTip, z: (pHub.z + pTip.z) * 0.5, a });
-    }
-    blades.sort((a, b) => b.z - a.z);
-
-    ctx.save();
-    for (const b of blades) {
-      const depthShade = b.z > 0 ? 0.55 : 1.0;
-      ctx.globalAlpha = depthShade;
-      ctx.strokeStyle = highlight ? '#7dd3fc' : edgeColor;
-      ctx.lineWidth = Math.max(1.4, (bladeWidth + 1.2) * b.pTip.s);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(b.pHub.x, b.pHub.y);
-      ctx.lineTo(b.pTip.x, b.pTip.y);
-      ctx.stroke();
-
-      ctx.strokeStyle = bladeColor;
-      ctx.lineWidth = Math.max(1.0, bladeWidth * 0.72 * b.pTip.s);
-      ctx.beginPath();
-      ctx.moveTo(b.pHub.x, b.pHub.y);
-      ctx.lineTo(b.pTip.x, b.pTip.y);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // Draws a single engine assembly by ID (allows clean 2-pass spotlight isolation!)
-  function drawAssembly(id, off, isSpotlight) {
-    const hl = isSpotlight || state.hoverId === id;
-    const cut = state.cutaway;
-
-    ctx.save();
-    if (isSpotlight) {
-      ctx.shadowColor = (ENGINE_PARTS.find((p) => p.id === id) || {}).color || '#38bdf8';
-      ctx.shadowBlur = 14;
-    }
-
-    if (id === 'shafts') {
-      // Coaxial N1 (inner) & N2 (outer) Drive Shafts + Front/Rear Bearing Sumps
-      const xStart = -132 + off.intake * 0.35;
-      const xEnd = 140 + off.exhaust * 0.35;
-
-      // Inner N1 Shaft (Fan -> LPT)
-      drawFrustumX(xStart, 7.5, xEnd, 7.5, [
-        [0, '#164e63'], [0.35, '#22d3ee'], [0.55, '#cffafe'], [0.85, '#0891b2'], [1, '#0e7490']
-      ], hl ? '#67e8f9' : '#38bdf8', 0.98);
-
-      // Outer Coaxial N2 Shaft (HPC -> HPT)
-      drawFrustumX(-52 + off.hpc * 0.4, 13.5, 76 + off.turbine * 0.4, 13.5, [
-        [0, '#475569'], [0.32, '#cbd5e1'], [0.52, '#ffffff'], [0.82, '#94a3b8'], [1, '#334155']
-      ], hl ? '#38bdf8' : '#94a3b8', 0.96);
-
-      // Front & Rear Bearing Sump Housings (precision cages like 1000081227.jpg)
-      [xStart + 24, xEnd - 22].forEach((bx) => {
-        drawFrustumX(bx - 12, 18, bx + 12, 18, [
-          [0, '#334155'], [0.4, '#94a3b8'], [0.55, '#f1f5f9'], [1, '#1e293b']
-        ], hl ? '#22d3ee' : '#cbd5e1', 0.98);
-        drawBoltedFlange(bx, 12, 21, 10, hl, false);
-      });
-    }
-
-    else if (id === 'intake') {
-      const ox = off.intake;
-      // Outer Bypass Nacelle Front Lip (cutaway upper half if cutaway is ON)
-      drawFrustumX(-182 + ox, 78, -108 + ox, 92, [
-        [0, '#334155'], [0.22, '#cbd5e1'], [0.44, '#f8fafc'], [0.76, '#64748b'], [1, '#1e293b']
-      ], hl ? '#38bdf8' : '#94a3b8', cut ? 0.85 : 0.98, cut);
-
-      // Polished metallic anti-ice intake leading-edge lip ring
-      drawBoltedFlange(-182 + ox, 74, 81, 16, hl, cut);
-
-      // Conical Fan Spinner with spiral rotation marker
-      drawFrustumX(-166 + ox, 3.5, -124 + ox, 24, [
-        [0, '#1e293b'], [0.35, '#94a3b8'], [0.55, '#f8fafc'], [1, '#0f172a']
-      ], hl ? '#38bdf8' : '#cbd5e1', 0.99);
-      // White safety spiral stripe on spinner
-      const sp1 = project(-158 + ox, Math.sin(state.n1Angle) * 7, Math.cos(state.n1Angle) * 7);
-      const sp2 = project(-132 + ox, Math.sin(state.n1Angle + 1.4) * 18, Math.cos(state.n1Angle + 1.4) * 18);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(1.5, 2.6 * sp2.s);
-      ctx.beginPath();
-      ctx.moveTo(sp1.x, sp1.y);
-      ctx.lineTo(sp2.x, sp2.y);
-      ctx.stroke();
-
-      // Giant Titanium Wide-Chord Fan Blades (18 blades)
-      drawRotorStage(-122 + ox, 23, 82, 18, state.n1Angle, hl ? '#bae6fd' : '#cbd5e1', hl ? '#38bdf8' : '#475569', hl, 5.4);
-    }
-
-    else if (id === 'lpc') {
-      const ox = off.lpc;
-      // 3-Stage LP Booster Drum + progressively stepping blades
-      const stages = [
-        { x: -96, rHub: 22, rTip: 55 },
-        { x: -84, rHub: 24, rTip: 50 },
-        { x: -72, rHub: 26, rTip: 46 }
-      ];
-      drawFrustumX(-102 + ox, 22, -66 + ox, 27, [
-        [0, '#1e3a8a'], [0.4, '#60a5fa'], [0.6, '#dbeafe'], [1, '#1e293b']
-      ], hl ? '#60a5fa' : '#64748b', 0.96);
-
-      stages.forEach((st, idx) => {
-        drawRotorStage(st.x + ox, st.rHub, st.rTip, 18, state.n1Angle + idx * 0.35, hl ? '#93c5fd' : '#94a3b8', hl ? '#60a5fa' : '#334155', hl, 3.2);
-      });
-    }
-
-    else if (id === 'hpc') {
-      const ox = off.hpc;
-      // Converging 9-stage High-Pressure Axial Compressor (blades step down in height like 1000081227.jpg!)
-      drawFrustumX(-56 + ox, 27, 20 + ox, 34, [
-        [0, '#312e81'], [0.35, '#818cf8'], [0.55, '#e0e7ff'], [0.85, '#4f46e5'], [1, '#1e1b4b']
-      ], hl ? '#a5b4fc' : '#64748b', 0.95);
-
-      const nStages = 9;
-      for (let i = 0; i < nStages; i++) {
-        const f = i / (nStages - 1);
-        const sx = -52 + f * 68 + ox;
-        const rHub = 27 + f * 7;
-        const rTip = 46 - f * 5.5; // Annulus narrows cleanly as density increases!
-        drawRotorStage(
-          sx, rHub, rTip, 20,
-          state.n2Angle + i * 0.42,
-          hl ? '#c7d2fe' : (i % 2 === 0 ? '#cbd5e1' : '#94a3b8'),
-          hl ? '#818cf8' : '#334155',
-          hl,
-          2.2
-        );
-      }
-
-      // Machined Compressor Stator Casing Ribbed Section (lower half in cutaway, full in exterior)
-      drawFrustumX(-58 + ox, 48, 22 + ox, 43, [
-        [0, '#334155'], [0.3, '#94a3b8'], [0.55, '#cbd5e1'], [1, '#1e293b']
-      ], hl ? '#818cf8' : '#64748b', cut ? 0.62 : 0.97, cut);
-      drawBoltedFlange(-58 + ox, 46, 54, 14, hl, cut);
-      drawBoltedFlange(22 + ox, 41, 49, 14, hl, cut);
-    }
-
-    else if (id === 'combustor') {
-      const ox = off.combustor;
-      // Glowing internal combustion flame core (scales dynamically with throttle!)
-      const glow = 0.45 + state.throttle * 0.55;
-      const pFlameTop = project(42 + ox, -34, 0);
-      const pFlameBot = project(42 + ox, 34, 0);
-      [pFlameTop, pFlameBot].forEach((pf) => {
-        const rad = Math.max(10, (16 + state.throttle * 12) * pf.s);
-        const fg = ctx.createRadialGradient(pf.x, pf.y, 1, pf.x, pf.y, rad);
-        fg.addColorStop(0, `rgba(255, 251, 235, ${(0.95 * glow).toFixed(2)})`);
-        fg.addColorStop(0.35, `rgba(251, 146, 60, ${(0.88 * glow).toFixed(2)})`);
-        fg.addColorStop(0.75, `rgba(239, 68, 68, ${(0.45 * glow).toFixed(2)})`);
-        fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath();
-        ctx.arc(pf.x, pf.y, rad, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      // Iconic Tilted Brass/Gold Combustion Chambers (directly inspired by 1000081227.jpg & 1000081228.jpg!)
-      const canAngles = cut
-        ? [-Math.PI * 0.5, -Math.PI * 0.18, Math.PI * 0.18, Math.PI * 0.5, Math.PI * 0.82, -Math.PI * 0.82]
-        : Array.from({ length: 10 }, (_, i) => (i / 10) * Math.PI * 2);
-
-      const cans = canAngles.map((a) => {
-        const cy = Math.sin(a);
-        const cz = Math.cos(a);
-        const pHead = project(28 + ox, cy * 46, cz * 46);
-        const pTail = project(58 + ox, cy * 36, cz * 36);
-        return { pHead, pTail, z: (pHead.z + pTail.z) * 0.5 };
-      });
-      cans.sort((a, b) => b.z - a.z);
-
-      for (const c of cans) {
-        const sc = (c.pHead.s + c.pTail.s) * 0.5;
-        const canW = Math.max(5, 13.5 * sc);
-        // Outer brass can body
-        ctx.strokeStyle = hl ? '#fde047' : '#92400e';
-        ctx.lineWidth = canW + 2.2;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(c.pHead.x, c.pHead.y);
-        ctx.lineTo(c.pTail.x, c.pTail.y);
-        ctx.stroke();
-
-        ctx.strokeStyle = hl ? '#fef08a' : '#d97706';
-        ctx.lineWidth = canW;
-        ctx.beginPath();
-        ctx.moveTo(c.pHead.x, c.pHead.y);
-        ctx.lineTo(c.pTail.x, c.pTail.y);
-        ctx.stroke();
-
-        // Bright metallic brass specular highlight stripe
-        ctx.strokeStyle = '#fef3c7';
-        ctx.lineWidth = Math.max(1.2, canW * 0.28);
-        ctx.beginPath();
-        ctx.moveTo(c.pHead.x, c.pHead.y - canW * 0.18);
-        ctx.lineTo(c.pTail.x, c.pTail.y - canW * 0.18);
-        ctx.stroke();
-
-        // Fuel nozzle cap on forward end
-        ctx.fillStyle = '#f59e0b';
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(c.pHead.x, c.pHead.y, Math.max(2.5, 4.4 * sc), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-
-    else if (id === 'manifolds') {
-      const ox = off.combustor * 0.5 + off.hpc * 0.5;
-      // Directly inspired by 1000081228.jpg: Color-Coded External Fuel / Bleed / VSV / Oil Manifolds!
-      const pipes = [
-        { xPos: -28, col: '#f97316', label: 'Fuel', r: 53 },    // Orange: Fuel supply manifold
-        { xPos: -14, col: '#38bdf8', label: 'Bleed', r: 55 },   // Blue: Pneumatic Bleed Air
-        { xPos: 0,   col: '#22c55e', label: 'VSV', r: 54 },     // Green: VSV Servo Fuel / Hyd
-        { xPos: 14,  col: '#a855f7', label: 'Oil', r: 52 }      // Purple: Bearing Lube Oil
-      ];
-
-      pipes.forEach((pipe) => {
-        const segs = 14;
-        ctx.beginPath();
-        let started = false;
-        for (let i = 0; i <= segs; i++) {
-          // Wrap around lower/front flank in cutaway, full 360 in exterior mode
-          const aStart = cut ? -0.15 : 0;
-          const aEnd = cut ? Math.PI + 0.15 : Math.PI * 2;
-          const a = aStart + (i / segs) * (aEnd - aStart);
-          const pt = project(pipe.xPos + ox, Math.sin(a) * pipe.r, Math.cos(a) * pipe.r);
-          if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
-          else ctx.lineTo(pt.x, pt.y);
-        }
-        ctx.strokeStyle = hl ? '#ffffff' : '#0f172a';
-        ctx.lineWidth = Math.max(3.6, 5.2 * project(pipe.xPos + ox, pipe.r, 0).s);
-        ctx.lineCap = 'round';
-        ctx.stroke();
-
-        ctx.strokeStyle = pipe.col;
-        ctx.lineWidth = Math.max(2.2, 3.4 * project(pipe.xPos + ox, pipe.r, 0).s);
-        ctx.stroke();
-
-        // Axial feeder branches running aft into the brass combustion cans!
-        [0.45, 1.05, 1.75, 2.35].forEach((a) => {
-          const pFrom = project(pipe.xPos + ox, Math.sin(a) * pipe.r, Math.cos(a) * pipe.r);
-          const pTo = project(28 + off.combustor, Math.sin(a) * 47, Math.cos(a) * 47);
-          ctx.strokeStyle = pipe.col;
-          ctx.lineWidth = Math.max(1.3, 1.9 * pFrom.s);
-          ctx.beginPath();
-          ctx.moveTo(pFrom.x, pFrom.y);
-          ctx.lineTo(pTo.x, pTo.y);
-          ctx.stroke();
-        });
-      });
-    }
-
-    else if (id === 'turbine') {
-      const ox = off.turbine;
-      // Expanding Multi-Stage Axial Turbine (1 glowing HPT + 4 expanding LPT stages like 1000081227.jpg!)
-      const hptHeat = state.throttle > 0.65 ? '#fb923c' : '#f59e0b';
-
-      // HPT Stage (Driven by hot combustor gas -> spins outer N2 shaft)
-      drawFrustumX(64 + ox, 22, 78 + ox, 24, [
-        [0, '#7c2d12'], [0.45, '#fb923c'], [0.6, '#fed7aa'], [1, '#431407']
-      ], hl ? '#f97316' : '#ea580c', 0.98);
-      drawRotorStage(71 + ox, 22, 46, 22, state.n2Angle * 1.15, hptHeat, hl ? '#fef08a' : '#ef4444', hl, 2.8);
-
-      // 4-Stage Expanding LPT (Blades grow progressively taller -> spins inner N1 shaft)
-      const lptStages = [
-        { x: 86,  rHub: 21, rTip: 50, col: '#f87171' },
-        { x: 98,  rHub: 20, rTip: 55, col: '#fca5a5' },
-        { x: 110, rHub: 19, rTip: 60, col: '#cbd5e1' },
-        { x: 122, rHub: 18, rTip: 65, col: '#e2e8f0' }
-      ];
-      drawFrustumX(80 + ox, 21, 128 + ox, 18, [
-        [0, '#475569'], [0.45, '#cbd5e1'], [0.6, '#f8fafc'], [1, '#1e293b']
-      ], hl ? '#f87171' : '#94a3b8', 0.96);
-
-      lptStages.forEach((st, idx) => {
-        drawRotorStage(st.x + ox, st.rHub, st.rTip, 22, -state.n1Angle + idx * 0.3, hl ? '#fecaca' : st.col, hl ? '#ef4444' : '#475569', hl, 2.6);
-      });
-
-      // Heavy Bolted Turbine Casing & Borescope Inspection Ports (like 1000081228.jpg)
-      drawFrustumX(62 + ox, 52, 130 + ox, 70, [
-        [0, '#334155'], [0.32, '#94a3b8'], [0.52, '#cbd5e1'], [1, '#1e293b']
-      ], hl ? '#ef4444' : '#64748b', cut ? 0.56 : 0.97, cut);
-      drawBoltedFlange(62 + ox, 50, 58, 16, hl, cut);
-      drawBoltedFlange(130 + ox, 67, 74, 18, hl, cut);
-    }
-
-    else if (id === 'exhaust') {
-      const ox = off.exhaust;
-      // Convergent Exhaust Tailcone / Plug
-      drawFrustumX(132 + ox, 26, 204 + ox, 5, [
-        [0, '#1e293b'], [0.35, '#94a3b8'], [0.55, '#e2e8f0'], [1, '#0f172a']
-      ], hl ? '#22c55e' : '#94a3b8', 0.98);
-
-      // Radial Straightener Support Struts
-      [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5].forEach((a) => {
-        const pIn = project(148 + ox, Math.sin(a) * 20, Math.cos(a) * 20);
-        const pOut = project(148 + ox, Math.sin(a) * 58, Math.cos(a) * 58);
-        ctx.strokeStyle = hl ? '#4ade80' : '#94a3b8';
-        ctx.lineWidth = Math.max(2, 3.8 * pIn.s);
-        ctx.beginPath();
-        ctx.moveTo(pIn.x, pIn.y);
-        ctx.lineTo(pOut.x, pOut.y);
-        ctx.stroke();
-      });
-
-      // Outer Convergent Propelling Nozzle Casing
-      drawFrustumX(134 + ox, 70, 186 + ox, 52, [
-        [0, '#1e293b'], [0.3, '#64748b'], [0.52, '#cbd5e1'], [0.82, '#475569'], [1, '#0f172a']
-      ], hl ? '#22c55e' : '#94a3b8', cut ? 0.72 : 0.98, cut);
-      drawBoltedFlange(134 + ox, 67, 74, 18, hl, cut);
-
-      // Luminous Hot Core Exhaust Plume (scales with Throttle!)
-      const pNoz = project(188 + ox, 0, 0);
-      const pJetEnd = project(236 + ox + state.throttle * 48, 0, 0);
-      const jGrad = ctx.createLinearGradient(pNoz.x, pNoz.y, pJetEnd.x, pJetEnd.y);
-      jGrad.addColorStop(0, `rgba(251, 146, 60, ${(0.35 + state.throttle * 0.45).toFixed(2)})`);
-      jGrad.addColorStop(0.45, `rgba(56, 189, 248, ${(0.22 + state.throttle * 0.25).toFixed(2)})`);
-      jGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = jGrad;
-      ctx.beginPath();
-      ctx.moveTo(pNoz.x, pNoz.y - 36 * pNoz.s);
-      ctx.lineTo(pJetEnd.x, pJetEnd.y - 12 * pJetEnd.s);
-      ctx.lineTo(pJetEnd.x, pJetEnd.y + 12 * pJetEnd.s);
-      ctx.lineTo(pNoz.x, pNoz.y + 36 * pNoz.s);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    ctx.restore();
-  }
-
-  // Outer Bypass Nacelle Shell & Test Cradle (background frame)
-  function drawOuterNacelleShell(off) {
-    const cut = state.cutaway;
-    // Lower/Rear bypass duct wall connecting intake to mid-case
-    drawFrustumX(-108 + off.intake * 0.5, 92, 40 + off.combustor * 0.2, 82, [
-      [0, '#1e293b'], [0.25, '#475569'], [0.5, '#94a3b8'], [0.8, '#334155'], [1, '#0f172a']
-    ], 'rgba(148,163,184,0.45)', cut ? 0.34 : 0.90, cut);
-
-    // Subtle machined cutaway section rib edge along horizontal midline when Cutaway is ON
-    if (cut) {
-      const pL = project(-176 + off.intake * 0.8, 0, 78);
-      const pR = project(182 + off.exhaust * 0.8, 0, 52);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.moveTo(pL.x, pL.y);
-      ctx.lineTo(pR.x, pR.y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-    }
-
-    // Industrial Blue-Steel Test Stand Cradle below the engine (inspired by 1000081228.jpg!)
-    const standY = 104;
-    const pFL = project(-125, standY, 0);
-    const pFR = project(125, standY, 0);
-    const pMountL = project(-105, 86, 0);
-    const pMountR = project(105, 74, 0);
-    ctx.save();
-    ctx.strokeStyle = 'rgba(56, 114, 152, 0.65)';
-    ctx.lineWidth = Math.max(3, 6.5 * pFL.s);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(pFL.x, pFL.y);
-    ctx.lineTo(pFR.x, pFR.y);
-    ctx.moveTo(pFL.x + 20 * pFL.s, pFL.y);
-    ctx.lineTo(pMountL.x, pMountL.y);
-    ctx.moveTo(pFR.x - 20 * pFR.s, pFR.y);
-    ctx.lineTo(pMountR.x, pMountR.y);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Animated Bypass (cool blue) & Core (compress -> flame -> exhaust) Airflow Streamlines
-  function drawAirflowParticles(dt, off) {
-    const spd = 0.25 + state.throttle * 0.85;
-    ctx.save();
-    for (const pt of state.flowParticles) {
-      pt.t += dt * spd * pt.speed * 0.55;
-      if (pt.t > 1) pt.t -= 1;
-
-      const xBase = -188 + pt.t * 410;
-      let y = 0;
-      let col = '#38bdf8';
-
-      if (pt.lane === 0 || pt.lane === 2) {
-        // Cool bypass air (upper / lower duct)
-        const dir = pt.lane === 0 ? -1 : 1;
-        y = dir * (58 + pt.rFrac * 22);
-        col = 'rgba(125, 211, 252, 0.72)';
-      } else {
-        // Core Brayton cycle airflow: Blue (Intake/LPC) -> Indigo (HPC) -> Orange/Red (Combustor/Turbine)
-        y = (pt.rFrac - 0.5) * 56;
-        if (xBase < -50) col = 'rgba(56, 189, 248, 0.78)';
-        else if (xBase < 25) col = 'rgba(129, 140, 248, 0.82)';
-        else if (xBase < 120) col = 'rgba(251, 146, 60, 0.90)';
-        else col = 'rgba(248, 113, 113, 0.78)';
-      }
-
-      const pHead = project(xBase, y, 0);
-      const pTail = project(xBase - 14, y, 0);
-      ctx.strokeStyle = col;
-      ctx.lineWidth = Math.max(1.2, 2.0 * pHead.s);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(pTail.x, pTail.y);
-      ctx.lineTo(pHead.x, pHead.y);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // Crisp non-overlapping callout tags (auto-hidden when Popup is open to keep view super clean!)
-  function drawEngineCallouts(off) {
-    if (!state.showLabels || state.focusId) return;
-    const compact = W < 500;
-    const items = [
-      { id: 'intake',    pos: [-140 + off.intake, -82, 0],    lbl: '1. FAN (N1)',       color: '#38bdf8', dy: -24 },
-      { id: 'hpc',       pos: [-18 + off.hpc, -52, 0],        lbl: '3. HP COMPRESSOR',  color: '#818cf8', dy: -36 },
-      { id: 'combustor', pos: [42 + off.combustor, -52, 0],   lbl: '5. COMBUSTOR',      color: '#f59e0b', dy: -20 },
-      { id: 'turbine',   pos: [102 + off.turbine, -66, 0],    lbl: '7. HP/LP TURBINE',  color: '#ef4444', dy: -26 },
-      { id: 'manifolds', pos: [-6 + off.hpc * 0.5, 62, 0],    lbl: '4. MANIFOLDS',      color: '#a855f7', dy: 24 },
-      { id: 'exhaust',   pos: [168 + off.exhaust, 58, 0],     lbl: '8. EXHAUST NOZZLE', color: '#22c55e', dy: 24 }
-    ];
-
-    ctx.save();
-    items.forEach((it) => {
-      const p = project(it.pos[0], it.pos[1], it.pos[2]);
-      if (p.x < 10 || p.x > W - 10 || p.y < 36 || p.y > H - 46) return;
-      const boxW = compact ? 92 : 118;
-      const boxH = 20;
-      const tx = Math.max(8, Math.min(W - boxW - 8, p.x - boxW / 2));
-      const ty = Math.max(44, Math.min(H - 64, p.y + it.dy));
-
-      ctx.strokeStyle = it.color;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(tx + boxW / 2, ty + (it.dy < 0 ? boxH : 0));
-      ctx.stroke();
-
-      ctx.fillStyle = it.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = 'rgba(8, 15, 29, 0.88)';
-      ctx.strokeStyle = it.color;
-      ctx.lineWidth = 1.15;
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') ctx.roundRect(tx, ty, boxW, boxH, 6);
-      else ctx.rect(tx, ty, boxW, boxH);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = compact ? '800 8px system-ui, sans-serif' : '800 9.5px system-ui, sans-serif';
-      ctx.fillText(it.lbl, tx + 6, ty + 13);
-    });
-    ctx.restore();
-  }
-
-  let lastTs = performance.now();
-
-  function tick(now) {
-    const dt = Math.min(0.05, (now - lastTs) / 1000);
-    lastTs = now;
-    state.time += dt;
-
-    // Smooth camera focus animation
+  function drawScene(dt) {
+    // Smooth camera animation
     if (state.camAnim) {
-      const k = Math.min(1, dt * 8.5);
+      const k = Math.min(1, dt * 6.5);
       state.yaw += (state.camAnim.yaw - state.yaw) * k;
       state.pitch += (state.camAnim.pitch - state.pitch) * k;
       state.zoom += (state.camAnim.zoom - state.zoom) * k;
       state.panX += (state.camAnim.panX - state.panX) * k;
       state.panY += (state.camAnim.panY - state.panY) * k;
       if (
-        Math.abs(state.camAnim.zoom - state.zoom) < 0.005 &&
-        Math.abs(state.camAnim.panX - state.panX) < 0.8 &&
-        Math.abs(state.camAnim.panY - state.panY) < 0.8
+        Math.abs(state.camAnim.yaw - state.yaw) < 0.004 &&
+        Math.abs(state.camAnim.pitch - state.pitch) < 0.004 &&
+        Math.abs(state.camAnim.zoom - state.zoom) < 0.008 &&
+        Math.abs(state.camAnim.panX - state.panX) < 1 &&
+        Math.abs(state.camAnim.panY - state.panY) < 1
       ) {
-        Object.assign(state, state.camAnim);
         state.camAnim = null;
       }
     }
 
-    // Spin N1 (LP Fan/Booster/LPT) and N2 (HP Core faster!)
-    state.n1Angle += dt * (1.8 + state.throttle * 7.8);
-    state.n2Angle += dt * (3.2 + state.throttle * 13.5);
+    // Background blueprint gradient
+    const bg = ctx.createRadialGradient(W * 0.5, H * 0.48, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+    bg.addColorStop(0, '#0f213b');
+    bg.addColorStop(0.65, '#081326');
+    bg.addColorStop(1, '#040a16');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
 
-    // Live Telemetry Calculations
-    const n1Pct = (21 + state.throttle * 79).toFixed(1);
-    const n2Pct = (58 + state.throttle * 42).toFixed(1);
-    const egtC = Math.round(415 + state.throttle * 485);
-    const thrustKn = Math.round(6 + Math.pow(state.throttle, 1.8) * 118);
-
-    tgN1.textContent = `${n1Pct}%`;
-    tgN2.textContent = `${n2Pct}%`;
-    tgEgt.textContent = `${egtC} °C`;
-    tgThr.textContent = `${thrustKn} kN`;
-
-    const focusedPart = state.focusId ? ENGINE_PARTS.find((p) => p.id === state.focusId) : null;
-    hudMode.textContent = focusedPart
-      ? `🔦 Spotlight: #${focusedPart.num} ${focusedPart.name}`
-      : `${state.cutaway ? '🔍 CAD Cutaway' : '🛡️ Exterior Casing'} · ${state.zoom.toFixed(1)}x · Click Any Part`;
-    hudRpm.textContent = `⚡ N1 ${n1Pct}% · N2 ${n2Pct}% · EGT ${egtC}°C`;
-
-    // Axial Explode Offsets
-    const e = state.explode;
-    const off = {
-      intake: -e * 78,
-      lpc: -e * 42,
-      hpc: -e * 10,
-      combustor: e * 24,
-      turbine: e * 58,
-      exhaust: e * 96
-    };
-
-    // Build Surgical Hit Regions for Click/Hover Picking (non-overlapping zones)
-    state.hitRegions = [];
-    registerHitBox('intake', -182 + off.intake, -108 + off.intake, -86, 86, 55, 0);
-    registerHitBox('lpc', -102 + off.lpc, -66 + off.lpc, -55, 55, 42, -4);
-    registerHitBox('hpc', -58 + off.hpc, 22 + off.hpc, -50, state.cutaway ? 32 : 48, 42, -6);
-    if (state.cutaway) {
-      // Lower exterior pipe bundle in cutaway mode so HPC blades above remain directly clickable
-      registerHitBox('manifolds', -34 + off.hpc * 0.5, 26 + off.combustor * 0.5, 34, 64, 48, -22);
-    } else {
-      registerHitBox('manifolds', -34 + off.hpc * 0.5, 26 + off.combustor * 0.5, -58, 58, 56, -18);
-    }
-    registerHitBox('combustor', 22 + off.combustor, 62 + off.combustor, -56, 56, 46, -8);
-    registerHitBox('turbine', 62 + off.turbine, 130 + off.turbine, -68, 68, 52, -4);
-    registerHitBox('exhaust', 132 + off.exhaust, 206 + off.exhaust, -66, 66, 50, 0);
-    // Coaxial central drive shaft & exposed mid/front/rear bearing sumps
-    registerHitBox('shafts', 16 + off.hpc * 0.4, 68 + off.turbine * 0.4, -15, 15, 16, -24);
-    registerHitBox('shafts', -116 + off.intake * 0.35, -88 + off.intake * 0.35, -16, 16, 16, -20);
-
-    ctx.clearRect(0, 0, W, H);
-
-    // Subtle CAD blueprint grid floor
+    // Subtle CAD grid
     ctx.save();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
     ctx.lineWidth = 1;
-    for (let gx = -240; gx <= 240; gx += 48) {
-      const p1 = project(gx, 108, -110);
-      const p2 = project(gx, 108, 110);
-      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    const step = 36;
+    for (let gx = (W * 0.5 + state.panX) % step; gx < W; gx += step) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
     }
-    for (let gz = -96; gz <= 96; gz += 48) {
-      const p1 = project(-240, 108, gz);
-      const p2 = project(240, 108, gz);
-      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    for (let gy = (H * 0.5 + state.panY) % step; gy < H; gy += step) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
     }
     ctx.restore();
 
-    // Order assemblies back-to-front depending on yaw viewing direction
-    const drawOrder = state.yaw >= 0
-      ? ['shafts', 'exhaust', 'turbine', 'combustor', 'hpc', 'lpc', 'intake', 'manifolds']
-      : ['shafts', 'intake', 'lpc', 'hpc', 'combustor', 'turbine', 'exhaust', 'manifolds'];
+    const drawQueue = [];
+    state.hitRegions = [];
+    const exp = state.explode;
 
-    // PASS 1: Render full engine assembly + airflow
-    drawOuterNacelleShell(off);
-    if (!state.focusId) {
-      drawAirflowParticles(dt, off);
+    // Axial offsets per stage when exploded
+    const xIntake    = -195 - exp * 68;
+    const xLpc       = -118 - exp * 34;
+    const xHpc       = -42  - exp * 8;
+    const xCombustor =  46  + exp * 18;
+    const xTurbine   =  120 + exp * 46;
+    const xExhaust   =  196 + exp * 78;
+
+    function pushQuad(p1, p2, p3, p4, fill, stroke, alpha, partId, lineWidth = 1) {
+      const zAvg = (p1.z + p2.z + p3.z + p4.z) * 0.25;
+      drawQueue.push({
+        z: zAvg,
+        draw: () => {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.lineTo(p3.x, p3.y);
+          ctx.lineTo(p4.x, p4.y);
+          ctx.closePath();
+          if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+          if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+          ctx.restore();
+        }
+      });
     }
-    drawOrder.forEach((id) => {
-      if (id !== state.focusId) drawAssembly(id, off, false);
+
+    // Helper: Solid frustum/cylinder with cutaway support (each strip is depth-sorted!)
+    function addShell(x0, x1, r0, r1, baseHex, partId, segs = 24, cutOpen = false, opacity = 0.92) {
+      const alpha = partAlpha(partId) * opacity;
+      const hi = isHighlighted(partId);
+      const startAngle = cutOpen ? Math.PI * 0.12 : 0;
+      const endAngle = cutOpen ? Math.PI * 1.48 : Math.PI * 2;
+      const span = endAngle - startAngle;
+
+      for (let i = 0; i < segs; i++) {
+        const a0 = startAngle + (i / segs) * span;
+        const a1 = startAngle + ((i + 1) / segs) * span;
+        const am = (a0 + a1) * 0.5;
+
+        const p00 = project(x0, Math.sin(a0) * r0, Math.cos(a0) * r0);
+        const p10 = project(x1, Math.sin(a0) * r1, Math.cos(a0) * r1);
+        const p11 = project(x1, Math.sin(a1) * r1, Math.cos(a1) * r1);
+        const p01 = project(x0, Math.sin(a1) * r0, Math.cos(a1) * r0);
+
+        // Directional metallic shading
+        const light = 0.52 + 0.48 * Math.max(-0.4, -Math.sin(am) * 0.75 + Math.cos(am) * 0.35);
+        const fill = shadeHex(baseHex, hi ? Math.min(1.35, light * 1.2) : light);
+        const stroke = hi ? '#ffffff' : 'rgba(15, 23, 42, 0.55)';
+        pushQuad(p00, p10, p11, p01, fill, stroke, alpha, partId, hi ? 1.1 : 0.7);
+      }
+    }
+
+    // Helper: Solid rotor stage (hub drum + properly depth-sorted 3D blades)
+    function addRotorStage(xPos, rHub, rTip, bladeCount, spinAngle, bladeHex, hubHex, partId, chord = 8) {
+      const alpha = partAlpha(partId);
+      const hi = isHighlighted(partId);
+
+      // Solid opaque hub drum so back-side blades are occluded cleanly
+      addShell(xPos - chord * 0.6, xPos + chord * 0.6, rHub, rHub, hubHex, partId, 16, false, 0.98);
+
+      for (let i = 0; i < bladeCount; i++) {
+        const ang = spinAngle + (i / bladeCount) * Math.PI * 2;
+        const sinA = Math.sin(ang);
+        const cosA = Math.cos(ang);
+        const perpY = cosA * 0.25;
+        const perpZ = -sinA * 0.25;
+
+        const pRootL = project(xPos - chord * 0.45, sinA * rHub - perpY * chord, cosA * rHub - perpZ * chord);
+        const pRootR = project(xPos + chord * 0.45, sinA * rHub + perpY * chord, cosA * rHub + perpZ * chord);
+        const pTipR  = project(xPos + chord * 0.32, sinA * rTip + perpY * chord * 1.4, cosA * rTip + perpZ * chord * 1.4);
+        const pTipL  = project(xPos - chord * 0.32, sinA * rTip - perpY * chord * 1.4, cosA * rTip - perpZ * chord * 1.4);
+
+        const zAvg = (pRootL.z + pTipR.z) * 0.5;
+        // Dim blades on the far side (z < 0) so front blades pop cleanly
+        const depthShade = zAvg < 0 ? 0.55 : 1.0;
+        const light = (0.65 + 0.35 * Math.abs(cosA)) * depthShade;
+        const fill = shadeHex(bladeHex, hi ? light * 1.25 : light);
+        const stroke = hi ? '#ffffff' : 'rgba(15, 23, 42, 0.6)';
+        pushQuad(pRootL, pRootR, pTipR, pTipL, fill, stroke, alpha * (zAvg < 0 ? 0.78 : 0.98), partId, 0.85);
+      }
+    }
+
+    // 1. COAXIAL SHAFTS (N1 Inner + N2 Outer)
+    addShell(xIntake + 8, xTurbine + 44, 9, 9, '#22d3ee', 'shafts', 14, false, 0.98);
+    addShell(xHpc - 18, xTurbine - 8, 15, 15, '#0ea5e9', 'shafts', 14, false, 0.96);
+
+    // 2. INTAKE & WIDE-CHORD FAN (N1)
+    // Spinner nose cone
+    addShell(xIntake - 36, xIntake - 4, 2, 24, '#cbd5e1', 'intake', 16, false, 0.98);
+    // Wide-chord titanium fan blades
+    addRotorStage(xIntake + 8, 22, 84, 18, state.n1Angle, '#7dd3fc', '#475569', 'intake', 13);
+    // Outer intake nacelle (cutaway or closed)
+    addShell(xIntake - 32, xIntake + 38, 86, 92, '#334155', 'intake', 24, state.cutaway, state.cutaway ? 0.86 : 0.96);
+
+    // 3. LP BOOSTER COMPRESSOR (N1 - 3 stages)
+    for (let s = 0; s < 3; s++) {
+      const sx = xLpc - 14 + s * 15;
+      const rTip = 54 - s * 3.5;
+      addRotorStage(sx, 20, rTip, 16, state.n1Angle + s * 0.4, '#60a5fa', '#334155', 'lpc', 7);
+    }
+
+    // 4. HP AXIAL COMPRESSOR (N2 - 7 converging stages)
+    for (let s = 0; s < 7; s++) {
+      const sx = xHpc - 30 + s * 11;
+      const rHub = 20 + s * 1.1;
+      const rTip = 46 - s * 2.1;
+      addRotorStage(sx, rHub, rTip, 18, state.n2Angle + s * 0.5, '#818cf8', '#312e81', 'hpc', 6);
+    }
+    // Core compressor casing
+    addShell(xLpc - 22, xHpc + 42, 58, 36, '#475569', 'hpc', 20, state.cutaway, state.cutaway ? 0.72 : 0.94);
+
+    // 5. EXTERNAL FUEL, OIL & BLEED MANIFOLDS (color-coded segmented 3D rings)
+    const manifoldDefs = [
+      { x: xHpc + 10, r: 47, col: '#38bdf8' }, // Pneumatic bleed (blue)
+      { x: xHpc + 24, r: 44, col: '#a855f7' }, // Oil lube/scavenge (purple)
+      { x: xCombustor - 18, r: 45, col: '#fb923c' } // Fuel manifold (orange)
+    ];
+    manifoldDefs.forEach((m) => {
+      const alpha = partAlpha('manifolds');
+      const hi = isHighlighted('manifolds');
+      const segs = 22;
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const p0 = project(m.x, Math.sin(a0) * m.r, Math.cos(a0) * m.r);
+        const p1 = project(m.x, Math.sin(a1) * m.r, Math.cos(a1) * m.r);
+        const zAvg = (p0.z + p1.z) * 0.5;
+        drawQueue.push({
+          z: zAvg,
+          draw: () => {
+            ctx.save();
+            ctx.globalAlpha = alpha * (zAvg < 0 ? 0.5 : 0.95);
+            ctx.strokeStyle = hi ? '#ffffff' : m.col;
+            ctx.lineWidth = Math.max(2.2, 3.8 * p0.s);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+            ctx.restore();
+          }
+        });
+      }
     });
 
-    // PASS 2: SPOTLIGHT ISOLATION! Darken all non-focused parts behind a sleek dark veil, then render the clicked part vividly on top!
-    if (state.focusId) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(5, 10, 20, 0.74)';
-      ctx.fillRect(0, 0, W, H);
-      ctx.restore();
+    // 6. COMBUSTION CHAMBERS & FUEL NOZZLES (annular brass/glowing cans)
+    const canCount = 8;
+    const flamePulse = 0.78 + 0.22 * Math.sin(state.time * 12) * state.throttle;
+    for (let i = 0; i < canCount; i++) {
+      const ang = (i / canCount) * Math.PI * 2 + 0.2;
+      // In cutaway mode, hide the front-most 2 cans slightly so the inner shaft stays clear
+      if (state.cutaway && ang > Math.PI * 1.55 && ang < Math.PI * 1.95) continue;
+      const cy = Math.sin(ang) * 30;
+      const cz = Math.cos(ang) * 30;
+      const pStart = project(xCombustor - 16, cy, cz);
+      const pEnd   = project(xCombustor + 24, cy, cz);
+      const zAvg = (pStart.z + pEnd.z) * 0.5;
+      const alpha = partAlpha('combustor');
+      const hi = isHighlighted('combustor');
 
-      drawAssembly(state.focusId, off, true);
+      drawQueue.push({
+        z: zAvg,
+        draw: () => {
+          ctx.save();
+          ctx.globalAlpha = alpha * (zAvg < 0 ? 0.62 : 0.98);
+          ctx.lineCap = 'round';
+          // Outer Inconel/brass liner
+          ctx.strokeStyle = hi ? '#fef08a' : '#d97706';
+          ctx.lineWidth = Math.max(6, 13 * pStart.s);
+          ctx.beginPath(); ctx.moveTo(pStart.x, pStart.y); ctx.lineTo(pEnd.x, pEnd.y); ctx.stroke();
+          // Inner glowing flame core
+          ctx.strokeStyle = `rgba(255, ${Math.round(165 + 65 * flamePulse)}, 50, ${0.85 * flamePulse})`;
+          ctx.lineWidth = Math.max(3, 6.5 * pStart.s);
+          ctx.beginPath(); ctx.moveTo(pStart.x, pStart.y); ctx.lineTo(pEnd.x, pEnd.y); ctx.stroke();
+          ctx.restore();
+        }
+      });
     }
 
-    drawEngineCallouts(off);
+    // 7. HP & LP AXIAL TURBINES (expanding stages)
+    // HPT (1 high-energy stage on N2)
+    addRotorStage(xTurbine - 18, 22, 42, 16, state.n2Angle, '#ef4444', '#7f1d1d', 'turbine', 7);
+    // LPT (4 expanding stages on N1)
+    for (let s = 0; s < 4; s++) {
+      const sx = xTurbine + 2 + s * 14;
+      const rTip = 46 + s * 5.5;
+      addRotorStage(sx, 18, rTip, 18, state.n1Angle - s * 0.35, '#f87171', '#450a0a', 'turbine', 7);
+    }
+    addShell(xTurbine - 26, xTurbine + 52, 46, 68, '#475569', 'turbine', 20, state.cutaway, state.cutaway ? 0.72 : 0.94);
 
-    rafId = requestAnimationFrame(tick);
+    // 8. EXHAUST CONE & CONVERGENT NOZZLE
+    addShell(xExhaust - 16, xExhaust + 38, 66, 44, '#334155', 'exhaust', 22, state.cutaway, state.cutaway ? 0.85 : 0.96);
+    // Central tailcone
+    addShell(xExhaust - 14, xExhaust + 56, 20, 2, '#64748b', 'exhaust', 16, false, 0.98);
+
+    // Exhaust jet plume (scales with throttle)
+    const plumeLen = 35 + state.throttle * 65;
+    const pJet0 = project(xExhaust + 36, 0, 0);
+    const pJet1 = project(xExhaust + 36 + plumeLen, 0, 0);
+    drawQueue.push({
+      z: pJet0.z - 5,
+      draw: () => {
+        ctx.save();
+        ctx.globalAlpha = partAlpha('exhaust') * (0.28 + state.throttle * 0.42);
+        const grad = ctx.createLinearGradient(pJet0.x, pJet0.y, pJet1.x, pJet1.y);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
+        grad.addColorStop(0.45, 'rgba(245, 158, 11, 0.55)');
+        grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(pJet0.x, pJet0.y - 24 * pJet0.s);
+        ctx.lineTo(pJet1.x, pJet1.y);
+        ctx.lineTo(pJet0.x, pJet0.y + 24 * pJet0.s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    });
+
+    // Airflow particles (cool bypass blue -> hot core amber/red)
+    state.flowParticles.forEach((fp) => {
+      const px = -230 + fp.t * 470;
+      const isCore = fp.lane === 1;
+      const r = isCore ? 26 * fp.rFrac + 12 : (fp.lane === 0 ? -74 : 74) * (0.85 + fp.rFrac * 0.15);
+      const p0 = project(px, r, 14);
+      const p1 = project(px + 14, r, 14);
+      let col = '#38bdf8';
+      if (isCore && px > xCombustor - 10) col = '#f97316';
+      else if (isCore && px > xHpc - 10) col = '#818cf8';
+      drawQueue.push({
+        z: p0.z + 2,
+        draw: () => {
+          ctx.save();
+          ctx.globalAlpha = state.focusId ? 0.12 : 0.45;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(1.2, 2.0 * p0.s);
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          ctx.restore();
+        }
+      });
+    });
+
+    // SORT BACK-TO-FRONT (Painter's Algorithm) — fixes all Z-clipping!
+    drawQueue.sort((a, b) => a.z - b.z);
+    for (let i = 0; i < drawQueue.length; i++) {
+      drawQueue[i].draw();
+    }
+
+    // Populate clickable 3D hit boxes & optional callout labels
+    const anchors = [
+      { id: 'intake',    x: xIntake + 4,    y: -96, z: 0, lx: -18, ly: -34 },
+      { id: 'lpc',       x: xLpc,           y: -62, z: 0, lx: -6,  ly: -28 },
+      { id: 'hpc',       x: xHpc + 4,       y: -52, z: 0, lx: 0,   ly: -32 },
+      { id: 'manifolds', x: xHpc + 18,      y:  52, z: 0, lx: 0,   ly:  34 },
+      { id: 'combustor', x: xCombustor + 4, y: -48, z: 0, lx: 6,   ly: -32 },
+      { id: 'shafts',    x: xHpc - 8,       y:  22, z: 0, lx: -24, ly:  54 },
+      { id: 'turbine',   x: xTurbine + 18,  y: -62, z: 0, lx: 10,  ly: -30 },
+      { id: 'exhaust',   x: xExhaust + 18,  y:  54, z: 0, lx: 16,  ly:  32 }
+    ];
+
+    anchors.forEach((a) => {
+      const pCenter = project(a.x, 0, 0);
+      const rad = Math.max(22, 34 * pCenter.s);
+      state.hitRegions.push({
+        id: a.id,
+        x1: pCenter.x - rad,
+        x2: pCenter.x + rad,
+        y1: pCenter.y - rad * 1.4,
+        y2: pCenter.y + rad * 1.4,
+        z: pCenter.z
+      });
+
+      if (!state.showLabels) return;
+      const part = ENGINE_PARTS.find((x) => x.id === a.id);
+      if (!part) return;
+      const pAnchor = project(a.x, a.y * 0.72, a.z);
+      const tx = pAnchor.x + a.lx;
+      const ty = pAnchor.y + a.ly;
+      const label = `${part.num}. ${part.id.toUpperCase()}`;
+
+      ctx.save();
+      ctx.globalAlpha = partAlpha(a.id) * 0.95;
+      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+      const tw = ctx.measureText(label).width + 14;
+      const th = 18;
+
+      // Leader line
+      ctx.strokeStyle = part.color;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pAnchor.x, pAnchor.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+
+      // Pill badge
+      ctx.fillStyle = isHighlighted(a.id) ? part.color : 'rgba(8, 19, 38, 0.88)';
+      ctx.strokeStyle = part.color;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(tx - tw * 0.5, ty - th * 0.5, tw, th, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isHighlighted(a.id) ? '#040a16' : '#e2e8f0';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, tx, ty + 0.5);
+      ctx.restore();
+
+      // Make callout pill clickable too
+      state.hitRegions.push({
+        id: a.id,
+        x1: tx - tw * 0.5,
+        x2: tx + tw * 0.5,
+        y1: ty - th * 0.5,
+        y2: ty + th * 0.5,
+        z: pAnchor.z + 500
+      });
+    });
   }
 
-  updateControlLabels();
-  rafId = requestAnimationFrame(tick);
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    state.time += dt;
+
+    // Spin N1 (fan/LPC/LPT) and faster N2 (HPC/HPT)
+    const speedMult = 0.35 + state.throttle * 1.65;
+    state.n1Angle += dt * 2.4 * speedMult;
+    state.n2Angle += dt * 4.6 * speedMult;
+
+    state.flowParticles.forEach((fp) => {
+      fp.t += dt * 0.42 * fp.speed * speedMult;
+      if (fp.t > 1) fp.t -= 1;
+    });
+
+    drawScene(dt);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  updateHud();
+  rafId = requestAnimationFrame(loop);
 }
