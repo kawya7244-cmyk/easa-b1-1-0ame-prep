@@ -1,7 +1,8 @@
-// Phase 2D (v1.4.0): 3D M11 Aircraft on Jacks & "Three Greens" Gear Swing Test (ATA 32)
-// Depth-sorted 3D CAD renderer with tripod jacking setup, pre-swing safety checklist,
-// cockpit gear lever + Three Greens / Red Transit annunciators, hydraulic/gravity free-fall
-// extension, and click-to-inspect ATA 32 components.
+// Phase 2D-2 (v1.4.1): Realistic 3D M11 Aircraft on Jacks & "Three Greens" Gear Swing Test (ATA 32)
+// Full 3D depth-sorted CAD airliner (contoured nose + cockpit glass, 3D thickness swept wings + winglets,
+// twin underwing turbofan nacelles, true 3D cylindrical tires with hubs, articulating oleo struts +
+// side braces + gear doors, heavy tripod jacks), ready-to-swing cockpit controls, fault simulation,
+// and click-to-inspect ATA 32 components.
 
 let rafId = null;
 let resizeHandler = null;
@@ -17,11 +18,11 @@ const SWING_PARTS = [
     purpose: 'Safely elevates the entire aircraft clear of the hangar floor so the landing gear can swing freely through full retraction and extension cycles.',
     workflow: [
       'Verify aircraft weight & CG limits, hangar doors closed (no wind), and install spherical jacking pads at the 2 main wing spars and forward fuselage.',
-      'Raise all 3 jacks simultaneously to keep the fuselage level (monitored via plumb bob or inclinometer) and spin lock collars down as you go.',
+      'Raise all 3 jacks simultaneously to keep the fuselage level (monitored via plumb bob or inclinometer) and spin mechanical lock collars down as you go.',
       'Position a tail safety trestle lightly under the aft fuselage—never load it as a primary jack.'
     ],
     trap: 'Exam Trap! Always raise and lower all 3 jacks evenly to avoid twisting the airframe structure, and NEVER leave an aircraft on jacks without mechanical lock collars engaged.',
-    focusCam: { yaw: 0.55, pitch: 0.22, zoom: 1.45, panX: 0, panY: 20 }
+    focusCam: { yaw: 0.58, pitch: 0.18, zoom: 1.4, panX: 0, panY: 18 }
   },
   {
     id: 'nlg',
@@ -32,12 +33,12 @@ const SWING_PARTS = [
     color: '#38bdf8',
     purpose: 'Supports the forward fuselage, provides ground steering, and retracts forward into the nose wheel well so airflow assists emergency gravity extension.',
     workflow: [
-      'Before retraction, centering cams align the nose wheels straight ahead so they fit cleanly into the narrow nose bay.',
+      'Before retraction, internal centering cams align the nose wheels straight ahead so they fit cleanly into the narrow nose bay.',
       'Hydraulic actuator unlocks the drag brace over-center lock and swings the strut forward until the uplock hook latches.',
       'During gravity free-fall, aerodynamic drag pushes the forward-retracting NLG aft and down into its downlock.'
     ],
     trap: 'Exam Trap! Most airliner nose gears retract FORWARD specifically so ram-air drag helps push the gear down and locked during an emergency gravity free-fall extension.',
-    focusCam: { yaw: 0.72, pitch: 0.16, zoom: 1.9, panX: 115, panY: 15 }
+    focusCam: { yaw: 0.72, pitch: 0.14, zoom: 1.85, panX: 115, panY: 16 }
   },
   {
     id: 'mlg',
@@ -53,7 +54,7 @@ const SWING_PARTS = [
       'On extension, the actuator drives the leg down until the side-brace snaps over-center into mechanical downlock.'
     ],
     trap: 'Exam Trap! Main wheels are automatically braked as they retract (nose wheels hit rubber snubbers in the bay) to stop tire rotation before entering the confined wheel well.',
-    focusCam: { yaw: 0.32, pitch: 0.14, zoom: 1.85, panX: -10, panY: 18 }
+    focusCam: { yaw: 0.34, pitch: 0.14, zoom: 1.8, panX: -5, panY: 18 }
   },
   {
     id: 'locks',
@@ -69,7 +70,7 @@ const SWING_PARTS = [
       'Once all gears are up, locked, and doors closed, all lights extinguish (dark cockpit philosophy).'
     ],
     trap: 'Exam Trap! Leaving a ground downlock safety pin installed during a gear swing blocks the downlock release—triggering a RED transit/disagreement warning and risking hydraulic damage.',
-    focusCam: { yaw: 0.18, pitch: 0.24, zoom: 1.7, panX: 0, panY: 10 }
+    focusCam: { yaw: 0.22, pitch: 0.22, zoom: 1.75, panX: 0, panY: 12 }
   },
   {
     id: 'freefall',
@@ -85,7 +86,7 @@ const SWING_PARTS = [
       'Gravity and slipstream airflow swing all 3 struts down until spring-assisted over-center downlocks snap into THREE GREENS.'
     ],
     trap: 'Exam Trap! Gravity extension ONLY extends the gear—once extended via free-fall, the gear cannot be retracted again until hydraulic power is restored and the bypass valve is reset.',
-    focusCam: { yaw: -0.45, pitch: 0.18, zoom: 1.55, panX: 0, panY: 12 }
+    focusCam: { yaw: -0.42, pitch: 0.16, zoom: 1.55, panX: 0, panY: 10 }
   }
 ];
 
@@ -104,25 +105,26 @@ export function renderGearSwing3D(container) {
   stopGearSwing3DLoop();
 
   const state = {
-    yaw: 0.48,
-    pitch: 0.20,
+    yaw: 0.56,
+    pitch: 0.16,
     zoom: 1.0,
     panX: 0,
-    panY: 0,
+    panY: 8,
     camAnim: null,
     focusId: null,
     hoverId: null,
     popupMinimized: false,
-    // Pre-swing safety checklist
+    showLabels: true,
+    // Pre-swing safety state (Ready to swing immediately out of the box!)
     chkJacks: true,
-    chkPinsRemoved: false, // Deliberately false at start so student learns to remove pins!
+    chkPinsRemoved: true,
     chkHydPower: true,
     chkClear: true,
     // Gear simulation state
     lever: 'DOWN',         // 'DOWN' | 'UP'
     hydPsi: 3000,          // 3000 | 0
     freeFallActive: false,
-    // Retraction progress: 0.0 = DOWN & LOCKED, 1.0 = UP & LOCKED
+    // 0.0 = DOWN & LOCKED, 1.0 = UP & LOCKED
     // 0.00..0.22: doors open | 0.22..0.78: gear swings | 0.78..1.00: doors close
     progress: 0.0,
     pinJamWarning: false,
@@ -142,7 +144,7 @@ export function renderGearSwing3D(container) {
 
         <div class="hud-overlay">
           <span class="hud-chip" id="gs-hud-status">🟢 THREE GREENS · DOWN &amp; LOCKED</span>
-          <span class="hud-chip" id="gs-hud-hyd">⚡ HYD: 3000 PSI · PINS: INSTALLED</span>
+          <span class="hud-chip" id="gs-hud-hyd">⚡ HYD: 3000 PSI · PINS: REMOVED</span>
         </div>
 
         <div class="hover-pill hidden" id="gs-hover-pill"></div>
@@ -151,18 +153,34 @@ export function renderGearSwing3D(container) {
         <div class="canvas3d-quickbar" aria-label="3D gear swing controls">
           <button type="button" class="qbar-btn" id="gs-zoom-in" title="Zoom In">➕</button>
           <button type="button" class="qbar-btn" id="gs-zoom-out" title="Zoom Out">➖</button>
+          <button type="button" class="qbar-btn" id="gs-quick-labels" title="Toggle Callouts">🏷️</button>
           <button type="button" class="qbar-btn" id="gs-quick-reset" title="Reset Camera">🎥</button>
         </div>
+      </div>
+
+      <!-- Quick Camera Presets & Sequence Progress -->
+      <div class="pill-row" style="margin-bottom:10px;">
+        <button class="btn btn-sm" id="gs-cam-34">✈️ 3/4 Hangar</button>
+        <button class="btn btn-sm" id="gs-cam-front">🎯 Front View</button>
+        <button class="btn btn-sm" id="gs-cam-belly">🔍 Belly Wheel Well</button>
+        <button class="btn btn-sm" id="gs-cam-side">📐 Side Profile</button>
+        <button class="btn btn-sm" id="gs-labels-btn">🏷️ Callouts: ON</button>
       </div>
 
       <!-- Cockpit Annunciator + Gear Lever Panel -->
       <div class="field-grid two-col" style="margin-bottom:10px;">
         <div class="gauge-box" style="text-align:left;padding:12px;">
-          <div class="gauge-lbl" style="margin-bottom:8px;">🚦 COCKPIT LDG GEAR ANNUNCIATOR</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="gauge-lbl" style="margin:0;">🚦 COCKPIT LDG GEAR ANNUNCIATOR</span>
+            <span id="gs-seq-badge" style="font-size:0.72rem;font-weight:700;color:#4ade80;">DOWN &amp; LOCKED</span>
+          </div>
           <div style="display:flex;gap:8px;justify-content:space-between;margin-bottom:10px;">
             <div id="ann-nlg" style="flex:1;text-align:center;padding:8px 4px;border-radius:8px;font-weight:800;font-size:0.78rem;border:1px solid #22c55e;background:rgba(34,197,94,0.18);color:#4ade80;">NOSE<br/>LOCKED</div>
             <div id="ann-lmg" style="flex:1;text-align:center;padding:8px 4px;border-radius:8px;font-weight:800;font-size:0.78rem;border:1px solid #22c55e;background:rgba(34,197,94,0.18);color:#4ade80;">LEFT<br/>LOCKED</div>
             <div id="ann-rmg" style="flex:1;text-align:center;padding:8px 4px;border-radius:8px;font-weight:800;font-size:0.78rem;border:1px solid #22c55e;background:rgba(34,197,94,0.18);color:#4ade80;">RIGHT<br/>LOCKED</div>
+          </div>
+          <div class="progress-track" style="margin-bottom:10px;height:6px;">
+            <div id="gs-prog-bar" class="progress-fill" style="width:0%;background:#38bdf8;transition:width 0.08s linear;"></div>
           </div>
           <div class="pill-row">
             <button class="btn btn-sm btn-primary" id="gs-lever-up">⬆️ Select GEAR UP</button>
@@ -172,15 +190,15 @@ export function renderGearSwing3D(container) {
         </div>
 
         <div class="gauge-box" style="text-align:left;padding:12px;">
-          <div class="gauge-lbl" style="margin-bottom:8px;">📋 PRE-SWING SAFETY CHECKLIST (ATA 07 / 32)</div>
+          <div class="gauge-lbl" style="margin-bottom:8px;">📋 PRE-SWING SAFETY &amp; FAULT SIMULATION</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.82rem;">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="chk-jacks" checked /> 3 Tripod Jacks Locked</label>
-            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="chk-pins" /> Ground Pins Removed</label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="chk-pins" checked /> Ground Pins Removed</label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="chk-hyd" checked /> HPU Hyd Power (3000 PSI)</label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="chk-clear" checked /> Wheel Wells Clear</label>
           </div>
-          <div id="gs-alert-banner" style="margin-top:8px;font-size:0.78rem;color:#fbbf24;font-weight:600;">
-            ⚠️ Remove Ground Safety Pins before selecting GEAR UP!
+          <div id="gs-alert-banner" style="margin-top:10px;font-size:0.78rem;color:#4ade80;font-weight:600;">
+            ✅ Aircraft level on jacks, pins removed, HPU 3000 PSI — Ready to swing! Click "Select GEAR UP".
           </div>
         </div>
       </div>
@@ -207,6 +225,9 @@ export function renderGearSwing3D(container) {
   const hoverPill = container.querySelector('#gs-hover-pill');
   const popupEl = container.querySelector('#gs-part-popup');
   const alertBanner = container.querySelector('#gs-alert-banner');
+  const seqBadge = container.querySelector('#gs-seq-badge');
+  const progBar = container.querySelector('#gs-prog-bar');
+  const labelsBtn = container.querySelector('#gs-labels-btn');
   const annNlg = container.querySelector('#ann-nlg');
   const annLmg = container.querySelector('#ann-lmg');
   const annRmg = container.querySelector('#ann-rmg');
@@ -223,7 +244,7 @@ export function renderGearSwing3D(container) {
     popupEl.addEventListener(ev, (e) => e.stopPropagation());
   });
 
-  function clampZoom(z) { return Math.max(0.65, Math.min(3.2, z)); }
+  function clampZoom(z) { return Math.max(0.62, Math.min(3.2, z)); }
   function clampPan() {
     const maxX = Math.max(120, W * 0.65 * state.zoom);
     const maxY = Math.max(90, H * 0.6 * state.zoom);
@@ -247,7 +268,7 @@ export function renderGearSwing3D(container) {
 
   function resetCamera(clearFocus = true) {
     if (clearFocus) setFocusPart(null);
-    state.camAnim = { yaw: 0.48, pitch: 0.20, zoom: 1.0, panX: 0, panY: 0 };
+    state.camAnim = { yaw: 0.56, pitch: 0.16, zoom: 1.0, panX: 0, panY: 8 };
   }
 
   function setFocusPart(id) {
@@ -324,7 +345,7 @@ export function renderGearSwing3D(container) {
     } else if (mode === 'RED') {
       el.innerHTML = `${label}<br/>UNLK`;
       el.style.borderColor = '#ef4444';
-      el.style.background = 'rgba(239,68,68,0.26)';
+      el.style.background = 'rgba(239,68,68,0.28)';
       el.style.color = '#f87171';
     } else {
       el.innerHTML = `${label}<br/>UP`;
@@ -336,22 +357,32 @@ export function renderGearSwing3D(container) {
 
   function updateIndicators() {
     const p = state.progress;
+    progBar.style.width = `${Math.round(p * 100)}%`;
+
     let mode = 'RED';
     if (state.pinJamWarning) {
       mode = 'RED';
       hudStatus.textContent = '🚨 UNSAFE! DOWNLOCK PINS STILL INSTALLED';
+      seqBadge.textContent = 'PIN JAM FAULT';
+      seqBadge.style.color = '#f87171';
     } else if (p <= 0.01 && state.lever === 'DOWN') {
       mode = 'GREEN';
       hudStatus.textContent = state.freeFallActive
         ? '🟢 THREE GREENS · GRAVITY FREE-FALL LOCKED'
         : '🟢 THREE GREENS · DOWN & LOCKED';
+      seqBadge.textContent = state.freeFallActive ? 'FREE-FALL LOCKED' : 'THREE GREENS';
+      seqBadge.style.color = '#4ade80';
     } else if (p >= 0.99 && state.lever === 'UP') {
       mode = 'DARK';
       hudStatus.textContent = '⬛ UP & LOCKED · DOORS CLOSED (DARK COCKPIT)';
+      seqBadge.textContent = 'UP & LOCKED (100%)';
+      seqBadge.style.color = '#94a3b8';
     } else {
       mode = 'RED';
-      const phase = p < 0.22 ? 'DOORS OPENING' : (p > 0.78 ? 'DOORS CLOSING' : 'GEAR IN TRANSIT');
+      const phase = p < 0.22 ? 'DOORS OPENING' : (p > 0.78 ? 'DOORS CLOSING' : 'GEAR SWINGING');
       hudStatus.textContent = `🔴 RED TRANSIT · ${phase} (${Math.round(p * 100)}%)`;
+      seqBadge.textContent = `${phase} · ${Math.round(p * 100)}%`;
+      seqBadge.style.color = '#f87171';
     }
 
     styleAnn(annNlg, 'NOSE', mode);
@@ -359,7 +390,18 @@ export function renderGearSwing3D(container) {
     styleAnn(annRmg, 'RIGHT', mode);
 
     hudHyd.textContent = `⚡ HYD: ${state.hydPsi} PSI · PINS: ${state.chkPinsRemoved ? 'REMOVED' : 'INSTALLED'}`;
+    labelsBtn.textContent = state.showLabels ? '🏷️ Callouts: ON' : '🏷️ Callouts: OFF';
   }
+
+  // Camera Presets
+  container.querySelector('#gs-cam-34').addEventListener('click', () => { state.camAnim = { yaw: 0.56, pitch: 0.16, zoom: 1.0, panX: 0, panY: 8 }; });
+  container.querySelector('#gs-cam-front').addEventListener('click', () => { state.camAnim = { yaw: 1.54, pitch: 0.08, zoom: 1.15, panX: 0, panY: 16 }; });
+  container.querySelector('#gs-cam-belly').addEventListener('click', () => { state.camAnim = { yaw: 0.42, pitch: -0.22, zoom: 1.45, panX: 0, panY: -10 }; });
+  container.querySelector('#gs-cam-side').addEventListener('click', () => { state.camAnim = { yaw: 0.0, pitch: 0.04, zoom: 1.0, panX: 0, panY: 10 }; });
+
+  function toggleLabels() { state.showLabels = !state.showLabels; updateIndicators(); }
+  labelsBtn.addEventListener('click', toggleLabels);
+  container.querySelector('#gs-quick-labels').addEventListener('click', toggleLabels);
 
   // Checklist & Lever Listeners
   chkJacks.addEventListener('change', () => { state.chkJacks = chkJacks.checked; });
@@ -371,7 +413,7 @@ export function renderGearSwing3D(container) {
       alertBanner.textContent = '✅ Ground safety pins removed — clear to swing gear.';
     } else {
       alertBanner.style.color = '#fbbf24';
-      alertBanner.textContent = '⚠️ Ground safety pins installed — retraction blocked.';
+      alertBanner.textContent = '⚠️ Red "Remove Before Flight" pins installed — retraction blocked.';
     }
     updateIndicators();
   });
@@ -380,7 +422,7 @@ export function renderGearSwing3D(container) {
     state.hydPsi = state.chkHydPower ? 3000 : 0;
     if (!state.chkHydPower) {
       alertBanner.style.color = '#f87171';
-      alertBanner.textContent = '🚨 Hydraulic Power LOST (0 PSI) — Use Gravity Free-Fall to extend!';
+      alertBanner.textContent = '🚨 Hydraulic Power LOST (0 PSI) — Use 🆘 Gravity Free-Fall to extend!';
     } else {
       state.freeFallActive = false;
       alertBanner.style.color = '#38bdf8';
@@ -404,7 +446,7 @@ export function renderGearSwing3D(container) {
     if (!state.chkPinsRemoved) {
       state.pinJamWarning = true;
       alertBanner.style.color = '#f87171';
-      alertBanner.textContent = '🚨 PIN JAM WARNING! Downlock safety pins are still installed — remove pins first!';
+      alertBanner.textContent = '🚨 PIN JAM WARNING! Downlock safety pins are still installed — check "Ground Pins Removed" first!';
       updateIndicators();
       return;
     }
@@ -417,7 +459,7 @@ export function renderGearSwing3D(container) {
     state.freeFallActive = false;
     state.lever = 'UP';
     alertBanner.style.color = '#38bdf8';
-    alertBanner.textContent = '⬆️ Gear Lever UP — Doors opening, actuators retracting...';
+    alertBanner.textContent = '⬆️ Gear Lever UP — Doors opening, hydraulic actuators retracting gear...';
     updateIndicators();
   });
 
@@ -425,12 +467,12 @@ export function renderGearSwing3D(container) {
     state.pinJamWarning = false;
     if (state.hydPsi < 1000 && state.progress > 0.02) {
       alertBanner.style.color = '#f87171';
-      alertBanner.textContent = '🚨 0 PSI Hydraulic Failure! Normal DOWN unavailable — pull Gravity Free-Fall!';
+      alertBanner.textContent = '🚨 0 PSI Hydraulic Failure! Normal DOWN unavailable — pull 🆘 Gravity Free-Fall!';
       return;
     }
     state.lever = 'DOWN';
     alertBanner.style.color = '#4ade80';
-    alertBanner.textContent = '⬇️ Gear Lever DOWN — Extending to Three Greens...';
+    alertBanner.textContent = '⬇️ Gear Lever DOWN — Doors opening, extending all 3 gears to Three Greens...';
     updateIndicators();
   });
 
@@ -562,7 +604,7 @@ export function renderGearSwing3D(container) {
   }, { passive: false });
 
   // =========================================================================
-  // 3D DEPTH-SORTED CAD RENDERER (Aircraft on Jacks + Retracting Gear)
+  // 3D DEPTH-SORTED CAD RENDERER (Realistic Narrowbody Airliner + 3D Tires)
   // =========================================================================
   function project(x, y, z) {
     const cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
@@ -571,13 +613,21 @@ export function renderGearSwing3D(container) {
     const z1 = x * sy + z * cy;
     const y2 = y * cp - z1 * sp;
     const z2 = y * sp + z1 * cp;
-    const fov = 780, camZ = 640;
-    const scale = (fov / (camZ - z2)) * state.zoom * Math.min(1.15, W / 640);
-    return { x: W * 0.5 + state.panX + x1 * scale, y: H * 0.50 + state.panY + y2 * scale, z: z2, s: scale };
+    const fov = 780, camZ = 650;
+    const scale = (fov / (camZ - z2)) * state.zoom * Math.min(1.16, W / 640);
+    return { x: W * 0.5 + state.panX + x1 * scale, y: H * 0.48 + state.panY + y2 * scale, z: z2, s: scale };
   }
 
   function partAlpha(id) { return !state.focusId ? 1.0 : (state.focusId === id ? 1.0 : 0.22); }
   function isHi(id) { return state.focusId === id || state.hoverId === id; }
+
+  function shadeHex(hex, factor) {
+    const c = hex.replace('#', '');
+    const r = Math.min(255, Math.max(0, Math.round(parseInt(c.slice(0, 2), 16) * factor)));
+    const g = Math.min(255, Math.max(0, Math.round(parseInt(c.slice(2, 4), 16) * factor)));
+    const b = Math.min(255, Math.max(0, Math.round(parseInt(c.slice(4, 6), 16) * factor)));
+    return `rgb(${r},${g},${b})`;
+  }
 
   function drawScene(dt) {
     if (state.camAnim) {
@@ -587,13 +637,19 @@ export function renderGearSwing3D(container) {
       state.zoom += (state.camAnim.zoom - state.zoom) * k;
       state.panX += (state.camAnim.panX - state.panX) * k;
       state.panY += (state.camAnim.panY - state.panY) * k;
-      if (Math.abs(state.camAnim.yaw - state.yaw) < 0.004 && Math.abs(state.camAnim.zoom - state.zoom) < 0.008) state.camAnim = null;
+      if (
+        Math.abs(state.camAnim.yaw - state.yaw) < 0.004 &&
+        Math.abs(state.camAnim.pitch - state.pitch) < 0.004 &&
+        Math.abs(state.camAnim.zoom - state.zoom) < 0.008 &&
+        Math.abs(state.camAnim.panX - state.panX) < 1 &&
+        Math.abs(state.camAnim.panY - state.panY) < 1
+      ) state.camAnim = null;
     }
 
-    // Hangar background
-    const bg = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
-    bg.addColorStop(0, '#0f213b');
-    bg.addColorStop(0.65, '#081326');
+    // Hangar gradient background
+    const bg = ctx.createRadialGradient(W * 0.5, H * 0.42, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+    bg.addColorStop(0, '#0f223d');
+    bg.addColorStop(0.62, '#081326');
     bg.addColorStop(1, '#040a16');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
@@ -601,15 +657,17 @@ export function renderGearSwing3D(container) {
     const drawQueue = [];
     state.hitRegions = [];
 
-    function pushQuad(p1, p2, p3, p4, fill, stroke, alpha = 1, lw = 1) {
-      const zAvg = (p1.z + p2.z + p3.z + p4.z) * 0.25;
+    function pushPoly(pts, fill, stroke, alpha = 1, lw = 0.8) {
+      let zSum = 0;
+      for (let i = 0; i < pts.length; i++) zSum += pts[i].z;
       drawQueue.push({
-        z: zAvg,
+        z: zSum / pts.length,
         draw: () => {
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y);
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
           ctx.closePath();
           if (fill) { ctx.fillStyle = fill; ctx.fill(); }
           if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
@@ -619,14 +677,13 @@ export function renderGearSwing3D(container) {
     }
 
     function pushLine(a, b, color, width, alpha = 1) {
-      const zAvg = (a.z + b.z) * 0.5;
       drawQueue.push({
-        z: zAvg,
+        z: (a.z + b.z) * 0.5,
         draw: () => {
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.strokeStyle = color;
-          ctx.lineWidth = Math.max(1.5, width * ((a.s + b.s) * 0.5));
+          ctx.lineWidth = Math.max(1.2, width * ((a.s + b.s) * 0.5));
           ctx.lineCap = 'round';
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
           ctx.restore();
@@ -634,187 +691,360 @@ export function renderGearSwing3D(container) {
       });
     }
 
-    // Floor grid (y = +95)
-    const floorY = 96;
-    for (let gx = -240; gx <= 240; gx += 60) {
-      pushLine(project(gx, floorY, -180), project(gx, floorY, 180), 'rgba(56,189,248,0.10)', 1, 1);
-    }
-    for (let gz = -180; gz <= 180; gz += 60) {
-      pushLine(project(-240, floorY, gz), project(240, floorY, gz), 'rgba(56,189,248,0.10)', 1, 1);
-    }
-
-    // 1. AIRCRAFT FUSELAGE (solid depth-sorted cylinder) + WINGS + TAIL
-    const fuseSegs = 14;
-    const fuseSections = [
-      { x0: -210, x1: -160, r0: 4,  r1: 24 }, // Nose radome
-      { x0: -160, x1:  120, r0: 24, r1: 24 }, // Main cabin
-      { x0:  120, x1:  205, r0: 24, r1: 6  }  // Tail cone
-    ];
-    fuseSections.forEach((sec) => {
-      for (let i = 0; i < fuseSegs; i++) {
-        const a0 = (i / fuseSegs) * Math.PI * 2;
-        const a1 = ((i + 1) / fuseSegs) * Math.PI * 2;
+    // Helper: 3D Cylinder along X axis (used for fuselage sections, nacelles)
+    function addCylX(x0, x1, y0, y1, r0, r1, zOff, hex, segs = 16, alpha = 0.96, stripeBand = false) {
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
         const am = (a0 + a1) * 0.5;
-        const p00 = project(sec.x0, Math.sin(a0) * sec.r0 - 20, Math.cos(a0) * sec.r0);
-        const p10 = project(sec.x1, Math.sin(a0) * sec.r1 - 20, Math.cos(a0) * sec.r1);
-        const p11 = project(sec.x1, Math.sin(a1) * sec.r1 - 20, Math.cos(a1) * sec.r1);
-        const p01 = project(sec.x0, Math.sin(a1) * sec.r0 - 20, Math.cos(a1) * sec.r0);
-        const shade = Math.round(130 + 75 * Math.max(-0.3, -Math.sin(am)));
-        pushQuad(p00, p10, p11, p01, `rgb(${shade},${shade + 12},${shade + 26})`, 'rgba(15,23,42,0.35)', 0.92, 0.7);
+        const p00 = project(x0, y0 + Math.sin(a0) * r0, zOff + Math.cos(a0) * r0);
+        const p10 = project(x1, y1 + Math.sin(a0) * r1, zOff + Math.cos(a0) * r1);
+        const p11 = project(x1, y1 + Math.sin(a1) * r1, zOff + Math.cos(a1) * r1);
+        const p01 = project(x0, y0 + Math.sin(a1) * r0, zOff + Math.cos(a1) * r0);
+
+        const light = 0.56 + 0.44 * Math.max(-0.35, -Math.sin(am) * 0.8 + Math.cos(am) * 0.25);
+        // Optional airline blue cheatline / belly contrast
+        let colHex = hex;
+        if (stripeBand) {
+          const sinM = Math.sin(am);
+          if (sinM > 0.35) colHex = '#64748b'; // Metallic grey lower belly
+          else if (sinM > 0.14 && sinM <= 0.35) colHex = '#0284c7'; // Airline blue cheatline
+        }
+        pushPoly([p00, p10, p11, p01], shadeHex(colHex, light), 'rgba(15,23,42,0.22)', alpha, 0.55);
       }
-    });
+    }
 
-    // Swept Wings (Left & Right)
+    // Helper: TRUE 3D TIRE (extruded 3D cylinder with tread + sidewalls + alloy wheel hub!)
+    // Oriented properly with axle along local Z (and tilted by rollAngle for inward-retracting MLG)
+    function addWheel3D(cx, cy, cz, radius, width, rollAngle, alpha, rimColor, hi) {
+      const segs = 14;
+      const halfW = width * 0.5;
+      const cosR = Math.cos(rollAngle), sinR = Math.sin(rollAngle);
+
+      // Transform a point in wheel-local space (lx along X, ly along Y, lz along axle Z)
+      function wPt(lx, ly, lz) {
+        const ry = ly * cosR - lz * sinR;
+        const rz = ly * sinR + lz * cosR;
+        return project(cx + lx, cy + ry, cz + rz);
+      }
+
+      const ringL = [], ringR = [], hubL = [], hubR = [];
+      const rHub = radius * 0.46;
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const lx = Math.cos(a) * radius;
+        const ly = Math.sin(a) * radius;
+        ringL.push(wPt(lx, ly, -halfW));
+        ringR.push(wPt(lx, ly,  halfW));
+        hubL.push(wPt(Math.cos(a) * rHub, Math.sin(a) * rHub, -halfW - 0.6));
+        hubR.push(wPt(Math.cos(a) * rHub, Math.sin(a) * rHub,  halfW + 0.6));
+      }
+
+      // 3D Rubber Tread Strips
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        const am = ((i + 0.5) / segs) * Math.PI * 2;
+        const shade = 0.55 + 0.45 * Math.max(-0.2, -Math.sin(am));
+        const treadCol = hi ? shadeHex('#475569', shade) : shadeHex('#1e293b', shade);
+        pushPoly([ringL[i], ringR[i], ringR[j], ringL[j]], treadCol, 'rgba(15,23,42,0.55)', alpha, 0.6);
+      }
+
+      // Left & Right Sidewall Disks + Alloy Wheel Hubs
+      pushPoly(ringL, '#0f172a', hi ? '#ffffff' : '#334155', alpha, 0.9);
+      pushPoly(ringR, '#0f172a', hi ? '#ffffff' : '#334155', alpha, 0.9);
+      pushPoly(hubL, rimColor, '#0f172a', alpha, 0.8);
+      pushPoly(hubR, rimColor, '#0f172a', alpha, 0.8);
+    }
+
+    // Helper: 3D Slab (extruded 4-corner wing/fin with real thickness so it looks solid from the front!)
+    function addSlab3D(c1, c2, c3, c4, thickTop, thickBot, topHex, botHex, edgeHex, alpha = 0.96) {
+      const t1 = project(c1.x, c1.y - thickTop, c1.z);
+      const t2 = project(c2.x, c2.y - thickTop, c2.z);
+      const t3 = project(c3.x, c3.y - thickTop * 0.45, c3.z);
+      const t4 = project(c4.x, c4.y - thickTop * 0.45, c4.z);
+
+      const b1 = project(c1.x, c1.y + thickBot, c1.z);
+      const b2 = project(c2.x, c2.y + thickBot, c2.z);
+      const b3 = project(c3.x, c3.y + thickBot * 0.45, c3.z);
+      const b4 = project(c4.x, c4.y + thickBot * 0.45, c4.z);
+
+      pushPoly([t1, t2, t3, t4], topHex, 'rgba(15,23,42,0.35)', alpha, 0.7);
+      pushPoly([b1, b2, b3, b4], botHex, 'rgba(15,23,42,0.35)', alpha, 0.7);
+      pushPoly([t1, t4, b4, b1], edgeHex, 'rgba(15,23,42,0.4)', alpha, 0.6); // Leading edge
+      pushPoly([t2, t3, b3, b2], edgeHex, 'rgba(15,23,42,0.4)', alpha, 0.6); // Trailing edge
+      pushPoly([t3, t4, b4, b3], edgeHex, 'rgba(15,23,42,0.4)', alpha, 0.6); // Wingtip cap
+    }
+
+    // Hangar Floor Grid (y = +98)
+    const floorY = 98;
+    for (let gx = -240; gx <= 240; gx += 48) {
+      pushLine(project(gx, floorY, -192), project(gx, floorY, 192), 'rgba(56,189,248,0.09)', 1, 1);
+    }
+    for (let gz = -192; gz <= 192; gz += 48) {
+      pushLine(project(-240, floorY, gz), project(240, floorY, gz), 'rgba(56,189,248,0.09)', 1, 1);
+    }
+
+    const airframeAlpha = state.focusId ? 0.45 : 0.97;
+
+    // =========================================================================
+    // 1. REALISTIC NARROWBODY AIRLINER (A320 / B737 CLASS)
+    // =========================================================================
+    // Multi-station contoured fuselage (nose radome -> cockpit -> cabin -> aft taper -> APU)
+    addCylX(-224, -206, -15, -16, 2.5, 11, 0, '#cbd5e1', 14, airframeAlpha, false); // Radome tip
+    addCylX(-206, -172, -16, -22, 11,  23, 0, '#e2e8f0', 16, airframeAlpha, false); // Nose & cockpit ramp
+    addCylX(-172,  112, -22, -22, 23,  23, 0, '#e2e8f0', 16, airframeAlpha, true);  // Main fuselage w/ livery
+    addCylX( 112,  178, -22, -27, 23,  12, 0, '#e2e8f0', 16, airframeAlpha, true);  // Aft fuselage upsweep
+    addCylX( 178,  218, -27, -30, 12,   4, 0, '#94a3b8', 14, airframeAlpha, false); // Tail cone / APU
+
+    // Wing-to-Body Belly Fairing (under center fuselage)
+    addCylX(-48, 52, -4, -4, 15, 14, 0, '#64748b', 12, airframeAlpha, false);
+
+    // Dark Wrap-around Cockpit Windshield Windows
     [-1, 1].forEach((side) => {
-      const w1 = project(-40, -14, side * 22);
-      const w2 = project( 38, -14, side * 22);
-      const w3 = project( 76, -24, side * 190);
-      const w4 = project( 48, -24, side * 190);
-      pushQuad(w1, w2, w3, w4, '#94a3b8', '#334155', 0.94, 1);
-
-      // Horizontal Stabilizer
-      const h1 = project(158, -22, side * 8);
-      const h2 = project(192, -22, side * 8);
-      const h3 = project(208, -26, side * 66);
-      const h4 = project(188, -26, side * 66);
-      pushQuad(h1, h2, h3, h4, '#94a3b8', '#334155', 0.92, 0.9);
+      const w1 = project(-194, -25, side * 3);
+      const w2 = project(-184, -31, side * 12);
+      const w3 = project(-172, -31, side * 16);
+      const w4 = project(-174, -24, side * 18);
+      const w5 = project(-188, -21, side * 12);
+      pushPoly([w1, w2, w3, w4, w5], '#0f172a', '#38bdf8', airframeAlpha, 0.9);
     });
 
-    // Vertical Fin
-    pushQuad(
-      project(145, -36, 0), project(195, -36, 0),
-      project(212, -108, 0), project(182, -108, 0),
-      '#38bdf8', '#0f172a', 0.95, 1
-    );
+    // Swept 3D Wings with Dihedral, Thickness, Sharklet Winglets & Underwing Turbofans
+    [-1, 1].forEach((side) => {
+      addSlab3D(
+        { x: -38, y: -12, z: side * 20 },
+        { x:  40, y: -12, z: side * 20 },
+        { x:  78, y: -26, z: side * 195 },
+        { x:  50, y: -26, z: side * 195 },
+        4.8, 3.8, '#cbd5e1', '#64748b', '#94a3b8', airframeAlpha
+      );
 
-    // 2. THREE TRIPOD JACKS + TAIL TRESTLE (amber industrial steel)
+      // Upturned Sharklet Winglet
+      const wl1 = project(50, -26, side * 194);
+      const wl2 = project(78, -26, side * 194);
+      const wl3 = project(90, -52, side * 204);
+      const wl4 = project(72, -52, side * 204);
+      pushPoly([wl1, wl2, wl3, wl4], '#0284c7', '#0f172a', airframeAlpha, 0.8);
+
+      // Underwing High-Bypass Turbofan Engine Nacelle + Pylon
+      const engZ = side * 72;
+      // Pylon
+      pushPoly([
+        project(-34, -14, engZ), project(8, -14, engZ),
+        project(6,   -2,  engZ), project(-36, -2, engZ)
+      ], '#475569', '#1e293b', airframeAlpha, 0.7);
+      // Nacelle Cowling
+      addCylX(-54, -46,  4,  4, 12.5, 14.5, engZ, '#cbd5e1', 12, airframeAlpha, false); // Intake lip
+      addCylX(-46,  -8,  4,  4, 14.5, 13.5, engZ, '#e2e8f0', 12, airframeAlpha, false); // Fan cowl
+      addCylX( -8,  14,  4,  4, 10.5,  7.5, engZ, '#475569', 10, airframeAlpha, false); // Core exhaust
+      // Dark Intake Face (front of engine)
+      const facePts = [];
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        facePts.push(project(-54, 4 + Math.sin(a) * 11.5, engZ + Math.cos(a) * 11.5));
+      }
+      pushPoly(facePts, '#09111f', '#38bdf8', airframeAlpha, 0.9);
+
+      // Horizontal Stabilizer (3D Slab)
+      addSlab3D(
+        { x: 158, y: -27, z: side * 8 },
+        { x: 196, y: -27, z: side * 8 },
+        { x: 214, y: -33, z: side * 70 },
+        { x: 192, y: -33, z: side * 70 },
+        2.4, 2.0, '#cbd5e1', '#64748b', '#94a3b8', airframeAlpha
+      );
+    });
+
+    // Vertical Tail Fin (3D thickness via left/right faces)
+    [-2.2, 2.2].forEach((dz) => {
+      pushPoly([
+        project(138, -36, dz), project(198, -36, dz),
+        project(216, -112, dz), project(182, -112, dz)
+      ], '#0284c7', '#0f172a', airframeAlpha, 0.8);
+    });
+    // Vertical Fin Leading Edge
+    pushPoly([
+      project(138, -36, -2.2), project(138, -36, 2.2),
+      project(182, -112, 2.2), project(182, -112, -2.2)
+    ], '#38bdf8', '#0f172a', airframeAlpha, 0.6);
+
+    // =========================================================================
+    // 2. INDUSTRIAL TRIPOD JACKS + TAIL SAFETY TRESTLE
+    // =========================================================================
     if (state.chkJacks) {
       const jackAlpha = partAlpha('jacks');
       const jackCol = isHi('jacks') ? '#fef08a' : '#f59e0b';
+      const jackDark = '#b45309';
       const jackPoints = [
-        { x: -135, yTop: 2,   z: 0,   rBase: 18 }, // Nose jack
-        { x:   15, yTop: -12, z: -72, rBase: 22 }, // Left wing jack
-        { x:   15, yTop: -12, z:  72, rBase: 22 }, // Right wing jack
-        { x:  160, yTop: -6,  z: 0,   rBase: 14 }  // Tail safety trestle
+        { x: -132, yTop:  0, z:   0, rBase: 20 }, // Forward fuselage nose jack
+        { x:   14, yTop: -12, z: -98, rBase: 26 }, // Left main wing spar jack
+        { x:   14, yTop: -12, z:  98, rBase: 26 }, // Right main wing spar jack
+        { x:  162, yTop: -16, z:   0, rBase: 16 }  // Aft tail safety trestle
       ];
       jackPoints.forEach((jp) => {
         const top = project(jp.x, jp.yTop, jp.z);
-        const mid = project(jp.x, floorY - 22, jp.z);
-        pushLine(top, mid, jackCol, 4.5, jackAlpha);
-        // 3 tripod legs
+        const ramMid = project(jp.x, jp.yTop + 26, jp.z);
+        const bodyBot = project(jp.x, floorY - 22, jp.z);
+        // Chrome upper ram + mechanical lock collar
+        pushLine(top, ramMid, '#e2e8f0', 4.2, jackAlpha);
+        // Heavy hydraulic cylinder barrel
+        pushLine(ramMid, bodyBot, jackCol, 7.2, jackAlpha);
+        // 3 tripod legs + horizontal brace ring
+        const feet = [];
         for (let k = 0; k < 3; k++) {
-          const ang = (k / 3) * Math.PI * 2 + 0.4;
-          const foot = project(jp.x + Math.cos(ang) * jp.rBase, floorY, jp.z + Math.sin(ang) * jp.rBase);
-          pushLine(mid, foot, jackCol, 2.8, jackAlpha);
+          const ang = (k / 3) * Math.PI * 2 + 0.5;
+          const fx = jp.x + Math.cos(ang) * jp.rBase;
+          const fz = jp.z + Math.sin(ang) * jp.rBase;
+          const foot = project(fx, floorY, fz);
+          const brace = project(jp.x + Math.cos(ang) * jp.rBase * 0.62, floorY - 12, jp.z + Math.sin(ang) * jp.rBase * 0.62);
+          feet.push({ foot, brace });
+          pushLine(ramMid, foot, jackCol, 3.0, jackAlpha);
+          pushLine(bodyBot, brace, jackDark, 2.2, jackAlpha);
+        }
+        for (let k = 0; k < 3; k++) {
+          pushLine(feet[k].brace, feet[(k + 1) % 3].brace, jackDark, 2.0, jackAlpha);
         }
       });
     }
 
-    // Gear swing kinematics from progress (0..1)
+    // =========================================================================
+    // 3. GEAR SWING KINEMATICS (0 = DOWN & LOCKED, 1 = UP & LOCKED)
+    // =========================================================================
     const p = state.progress;
-    const swingFrac = Math.max(0, Math.min(1, (p - 0.22) / 0.56));
-    const doorOpen = p < 0.22 ? (p / 0.22) : (p > 0.78 ? (1 - p) / 0.22 : 1.0);
+    const swingFrac = Math.max(0, Math.min(1, (p - 0.20) / 0.60));
+    const doorOpen = p < 0.20 ? (p / 0.20) : (p > 0.80 ? (1 - p) / 0.20 : 1.0);
 
-    // 3. NOSE LANDING GEAR (swings FORWARD into nose bay)
-    const nlgAngle = swingFrac * (Math.PI * 0.49); // 0 = vertical down, ~88 deg = tucked forward
+    // 3A. NOSE LANDING GEAR (Forward Retract + Dual 3D Cylindrical Tires)
+    const nlgAngle = swingFrac * (Math.PI * 0.49);
     const nlgLen = 62;
-    const nlgPivot = { x: -148, y: 2, z: 0 };
+    const nlgPivot = { x: -162, y: 0, z: 0 };
+    const nlgMid = {
+      x: nlgPivot.x - Math.sin(nlgAngle) * (nlgLen * 0.58),
+      y: nlgPivot.y + Math.cos(nlgAngle) * (nlgLen * 0.58),
+      z: 0
+    };
     const nlgWheel = {
       x: nlgPivot.x - Math.sin(nlgAngle) * nlgLen,
       y: nlgPivot.y + Math.cos(nlgAngle) * nlgLen,
       z: 0
     };
-    const pNlgTop = project(nlgPivot.x, nlgPivot.y, nlgPivot.z);
-    const pNlgBot = project(nlgWheel.x, nlgWheel.y, nlgWheel.z);
+    const nlgAlpha = partAlpha('nlg');
     const nlgCol = isHi('nlg') ? '#bae6fd' : '#38bdf8';
-    pushLine(pNlgTop, pNlgBot, nlgCol, 5.5, partAlpha('nlg'));
-    // Nose wheels (dual tires)
-    [-7, 7].forEach((dz) => {
-      const pw = project(nlgWheel.x, nlgWheel.y, dz);
-      drawQueue.push({
-        z: pw.z,
-        draw: () => {
-          ctx.save();
-          ctx.globalAlpha = partAlpha('nlg');
-          ctx.fillStyle = '#0f172a';
-          ctx.strokeStyle = nlgCol;
-          ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(pw.x, pw.y, Math.max(4, 9 * pw.s), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.restore();
-        }
-      });
+
+    // Nose Gear Doors (open smoothly during swing)
+    [-1, 1].forEach((side) => {
+      if (doorOpen > 0.04) {
+        const d1 = project(-198, 2, side * 9);
+        const d2 = project(-154, 2, side * 9);
+        const d3 = project(-154, 2 + doorOpen * 18, side * (9 + (1 - doorOpen) * 7));
+        const d4 = project(-198, 2 + doorOpen * 18, side * (9 + (1 - doorOpen) * 7));
+        pushPoly([d1, d2, d3, d4], '#334155', '#94a3b8', 0.9, 0.8);
+      }
     });
 
-    // 4. MAIN LANDING GEAR (Left & Right — swing INWARD into belly wheel well)
-    const mlgAngle = swingFrac * (Math.PI * 0.48);
-    const mlgLen = 66;
+    if (p < 0.96) {
+      // Upper outer cylinder + gleaming chrome oleo piston
+      pushLine(project(nlgPivot.x, nlgPivot.y, 0), project(nlgMid.x, nlgMid.y, 0), nlgCol, 6.2, nlgAlpha);
+      pushLine(project(nlgMid.x, nlgMid.y, 0), project(nlgWheel.x, nlgWheel.y, 0), '#e2e8f0', 4.2, nlgAlpha);
+      // Forward drag brace
+      pushLine(
+        project(nlgPivot.x - 16, nlgPivot.y + 2, 0),
+        project(nlgMid.x, nlgMid.y, 0),
+        isHi('locks') ? '#ffffff' : (state.pinJamWarning ? '#ef4444' : (p < 0.02 ? '#22c55e' : '#f59e0b')),
+        2.6, partAlpha('locks')
+      );
+      // Axle bar
+      pushLine(project(nlgWheel.x, nlgWheel.y, -9), project(nlgWheel.x, nlgWheel.y, 9), '#cbd5e1', 3.2, nlgAlpha);
+      // True 3D Dual Nose Tires
+      addWheel3D(nlgWheel.x, nlgWheel.y, -7.5, 9.5, 5.5, 0, nlgAlpha, '#94a3b8', isHi('nlg'));
+      addWheel3D(nlgWheel.x, nlgWheel.y,  7.5, 9.5, 5.5, 0, nlgAlpha, '#94a3b8', isHi('nlg'));
+    }
+
+    // 3B. MAIN LANDING GEAR (Left & Right — Inward Retract + Dual 3D Cylindrical Tires)
+    const mlgAngle = swingFrac * (Math.PI * 0.49);
+    const mlgLen = 68;
+    const mlgAlpha = partAlpha('mlg');
     const mlgCol = isHi('mlg') ? '#c7d2fe' : '#818cf8';
+
     [-1, 1].forEach((side) => {
-      const piv = { x: 8, y: -6, z: side * 48 };
+      const piv = { x: 10, y: -6, z: side * 48 };
+      const mid = {
+        x: piv.x,
+        y: piv.y + Math.cos(mlgAngle) * (mlgLen * 0.60),
+        z: piv.z - side * Math.sin(mlgAngle) * (mlgLen * 0.60)
+      };
       const whl = {
         x: piv.x,
         y: piv.y + Math.cos(mlgAngle) * mlgLen,
         z: piv.z - side * Math.sin(mlgAngle) * mlgLen
       };
-      const pTop = project(piv.x, piv.y, piv.z);
-      const pBot = project(whl.x, whl.y, whl.z);
-      pushLine(pTop, pBot, mlgCol, 6.5, partAlpha('mlg'));
 
-      // Side-brace folding strut (highlights lock status)
-      const braceTop = project(piv.x, piv.y + 4, side * 22);
-      const braceMid = project(piv.x, (piv.y + whl.y) * 0.5, (piv.z + whl.z) * 0.5);
-      const lockCol = state.pinJamWarning ? '#ef4444' : (p < 0.02 ? '#22c55e' : '#f59e0b');
-      pushLine(braceTop, braceMid, isHi('locks') ? '#ffffff' : lockCol, 3.2, partAlpha('locks'));
-
-      // Gear door flap (opens during swing)
-      if (doorOpen > 0.05) {
-        const d1 = project(-10, 4, side * 14);
-        const d2 = project(26, 4, side * 14);
-        const d3 = project(26, 4 + doorOpen * 26, side * (14 + (1 - doorOpen) * 24));
-        const d4 = project(-10, 4 + doorOpen * 26, side * (14 + (1 - doorOpen) * 24));
-        pushQuad(d1, d2, d3, d4, '#475569', '#94a3b8', 0.82, 0.9);
+      // Main Belly Gear Door (hinged near centerline)
+      if (doorOpen > 0.04) {
+        const d1 = project(-12, 8, side * 6);
+        const d2 = project(32, 8, side * 6);
+        const d3 = project(32, 8 + doorOpen * 28, side * (6 + (1 - doorOpen) * 32));
+        const d4 = project(-12, 8 + doorOpen * 28, side * (6 + (1 - doorOpen) * 32));
+        pushPoly([d1, d2, d3, d4], '#334155', '#94a3b8', 0.9, 0.8);
       }
 
-      // Main dual wheels
-      [-9, 9].forEach((dz) => {
-        const pw = project(whl.x, whl.y, whl.z + dz);
-        drawQueue.push({
-          z: pw.z,
-          draw: () => {
-            ctx.save();
-            ctx.globalAlpha = partAlpha('mlg');
-            ctx.fillStyle = '#0f172a';
-            ctx.strokeStyle = mlgCol;
-            ctx.lineWidth = 2.2;
-            ctx.beginPath(); ctx.arc(pw.x, pw.y, Math.max(5, 11.5 * pw.s), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.restore();
-          }
-        });
-      });
+      if (p < 0.96) {
+        // Upper strut + chrome oleo piston
+        pushLine(project(piv.x, piv.y, piv.z), project(mid.x, mid.y, mid.z), mlgCol, 7.2, mlgAlpha);
+        pushLine(project(mid.x, mid.y, mid.z), project(whl.x, whl.y, whl.z), '#e2e8f0', 4.8, mlgAlpha);
 
-      // Red "Remove Before Flight" pin flag if pins still installed
-      if (!state.chkPinsRemoved) {
-        const pinP = project(piv.x + 8, piv.y + 26, piv.z);
-        pushLine(pinP, project(piv.x + 8, piv.y + 44, piv.z), '#ef4444', 4, 1);
+        // Articulating Side-Brace Strut (shows Green Downlocked / Amber Transit / Red Jam)
+        const lockCol = state.pinJamWarning ? '#ef4444' : (p < 0.02 ? '#22c55e' : '#f59e0b');
+        pushLine(
+          project(piv.x, piv.y + 4, side * 18),
+          project(mid.x, mid.y, mid.z),
+          isHi('locks') ? '#ffffff' : lockCol,
+          3.2, partAlpha('locks')
+        );
+
+        // Wheel axle & Dual 3D Cylindrical Main Tires (tilted smoothly with mlgAngle!)
+        const roll = side * mlgAngle;
+        const axOffY = -Math.sin(roll) * 9.5;
+        const axOffZ =  Math.cos(roll) * 9.5;
+        pushLine(
+          project(whl.x, whl.y - axOffY, whl.z - axOffZ),
+          project(whl.x, whl.y + axOffY, whl.z + axOffZ),
+          '#cbd5e1', 3.8, mlgAlpha
+        );
+        addWheel3D(whl.x, whl.y - axOffY * 0.95, whl.z - axOffZ * 0.95, 13.0, 7.5, roll, mlgAlpha, '#cbd5e1', isHi('mlg'));
+        addWheel3D(whl.x, whl.y + axOffY * 0.95, whl.z + axOffZ * 0.95, 13.0, 7.5, roll, mlgAlpha, '#cbd5e1', isHi('mlg'));
+
+        // Visible Red "Remove Before Flight" Safety Pin Streamer if Pins are Installed
+        if (!state.chkPinsRemoved) {
+          const flutter = Math.sin(state.time * 7 + side) * 4;
+          const p0 = project(mid.x, mid.y, mid.z);
+          const p1 = project(mid.x + 12 + flutter, mid.y + 22, mid.z + side * 6);
+          pushLine(p0, p1, '#ef4444', 4.5, 1);
+        }
       }
     });
 
-    // Sort back-to-front
+    // SORT BACK-TO-FRONT (Painter's Algorithm)
     drawQueue.sort((a, b) => a.z - b.z);
     for (let i = 0; i < drawQueue.length; i++) drawQueue[i].draw();
 
-    // Hitboxes & callout pills
+    // Hitboxes & optional clean callouts
     const anchors = [
-      { id: 'jacks',    x:   15, y:  60, z:  72, lx:  24, ly:  22 },
-      { id: 'nlg',      x: -148, y:  36, z:   0, lx: -28, ly:  18 },
-      { id: 'mlg',      x:    8, y:  34, z: -48, lx: -24, ly:  22 },
-      { id: 'locks',    x:    8, y:   6, z:  28, lx:  28, ly: -24 },
-      { id: 'freefall', x: -105, y: -22, z:   0, lx: -12, ly: -34 }
+      { id: 'jacks',    x:   14, y:  62, z:  98, lx:  24, ly:  18 },
+      { id: 'nlg',      x: -162, y:  42, z:   0, lx: -32, ly:  22 },
+      { id: 'mlg',      x:   10, y:  42, z: -48, lx: -34, ly:  22 },
+      { id: 'locks',    x:   10, y:  14, z:  28, lx:  34, ly: -18 },
+      { id: 'freefall', x: -178, y: -32, z:   0, lx: -18, ly: -34 }
     ];
     anchors.forEach((a) => {
       const pt = project(a.x, a.y, a.z);
       const part = SWING_PARTS.find((x) => x.id === a.id);
       if (!part) return;
+
+      // Invisible 3D click hitbox on the component itself
+      state.hitRegions.push({ id: a.id, x1: pt.x - 24, x2: pt.x + 24, y1: pt.y - 24, y2: pt.y + 24, z: pt.z });
+
+      if (!state.showLabels) return;
       const tx = pt.x + a.lx, ty = pt.y + a.ly;
       const label = `${part.num}. ${part.id.toUpperCase()}`;
 
@@ -824,7 +1054,7 @@ export function renderGearSwing3D(container) {
       const tw = ctx.measureText(label).width + 14, th = 18;
       ctx.strokeStyle = part.color; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.fillStyle = isHi(a.id) ? part.color : 'rgba(8,19,38,0.88)';
+      ctx.fillStyle = isHi(a.id) ? part.color : 'rgba(8,19,38,0.90)';
       ctx.beginPath(); ctx.roundRect(tx - tw * 0.5, ty - th * 0.5, tw, th, 6); ctx.fill(); ctx.stroke();
       ctx.fillStyle = isHi(a.id) ? '#040a16' : '#e2e8f0';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -841,9 +1071,9 @@ export function renderGearSwing3D(container) {
     lastTs = ts;
     state.time += dt;
 
-    // Advance gear retraction/extension
+    // Smoothly advance gear retraction / extension
     const target = state.lever === 'UP' ? 1.0 : 0.0;
-    const speed = state.freeFallActive ? 0.55 : 0.28; // Free-fall drops faster!
+    const speed = state.freeFallActive ? 0.55 : 0.30;
     if (Math.abs(target - state.progress) > 0.002) {
       if (target > state.progress && state.hydPsi >= 1000 && state.chkPinsRemoved) {
         state.progress = Math.min(1.0, state.progress + dt * speed);
